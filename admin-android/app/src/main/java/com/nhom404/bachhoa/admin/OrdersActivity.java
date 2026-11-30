@@ -173,7 +173,7 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
                 + "\nSản phẩm: " + order.getItemsSummary()
                 + "\nTổng tiền: " + formattedMoney
                 + "\nNhân viên giao: " + shipper
-                + "\nTrạng thái hiện tại: " + order.getStatus();
+                + "\nTrạng thái hiện tại: " + OrdersAdapter.formatOrderStatus(order.getStatus());
 
         new AlertDialog.Builder(this)
                 .setTitle("Chi tiết đơn #" + order.getOrderCode())
@@ -220,16 +220,18 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
             return;
         }
 
-        if (DeliveryOrder.STATUS_PENDING.equals(order.getStatus())
-                && (order.getAssignedShipper() == null || order.getAssignedShipper().trim().isEmpty())) {
-            order.setAssignedShipper(shipperCandidates[0]);
-        }
+        String currentLabel = OrdersAdapter.formatOrderStatus(order.getStatus());
+        String nextLabel = OrdersAdapter.formatOrderStatus(nextStatus);
 
         new AlertDialog.Builder(this)
                 .setTitle("Xác nhận cập nhật trạng thái")
                 .setMessage("Chuyển đơn #" + order.getOrderCode()
-                        + " từ [" + order.getStatus() + "] sang [" + nextStatus + "]?")
+                        + " từ [" + currentLabel + "] sang [" + nextLabel + "]?")
                 .setPositiveButton("Đồng ý", (dialog, which) -> {
+                    if (DeliveryOrder.STATUS_PENDING.equals(order.getStatus())
+                            && (order.getAssignedShipper() == null || order.getAssignedShipper().trim().isEmpty())) {
+                        order.setAssignedShipper(shipperCandidates[0]);
+                    }
                     order.setStatus(nextStatus);
                     if (position >= 0 && position < orderItems.size()) {
                         ordersAdapter.notifyItemChanged(position);
@@ -238,7 +240,7 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
                     }
                     Snackbar.make(
                             rvOrders,
-                            "Đơn #" + order.getOrderCode() + " đã chuyển sang " + nextStatus,
+                            "Đơn #" + order.getOrderCode() + " đã chuyển sang " + nextLabel,
                             Snackbar.LENGTH_SHORT
                     ).show();
                 })

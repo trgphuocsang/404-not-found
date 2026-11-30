@@ -49,7 +49,7 @@ public class OrdersAdapter extends RecyclerView.Adapter<OrdersAdapter.OrderViewH
         DeliveryOrder order = orders.get(position);
 
         holder.tvOrderCode.setText("Đơn #" + order.getOrderCode());
-        holder.tvOrderStatus.setText(order.getStatus());
+        holder.tvOrderStatus.setText(formatOrderStatus(order.getStatus()));
         holder.tvCustomerInfo.setText("Khách: " + order.getCustomerName() + " • " + order.getCustomerPhone());
         holder.tvDeliveryAddress.setText("Địa chỉ: " + order.getAddress());
 
@@ -90,6 +90,27 @@ public class OrdersAdapter extends RecyclerView.Adapter<OrdersAdapter.OrderViewH
     @Override
     public int getItemCount() {
         return orders.size();
+    }
+
+    public static String formatOrderStatus(String status) {
+        if (status == null || status.trim().isEmpty()) {
+            return "";
+        }
+
+        switch (status.trim()) {
+            case DeliveryOrder.STATUS_PENDING:
+                return "CHỜ XÁC NHẬN";
+            case DeliveryOrder.STATUS_CONFIRMED:
+                return "ĐÃ XÁC NHẬN";
+            case DeliveryOrder.STATUS_DELIVERING:
+                return "ĐANG GIAO";
+            case DeliveryOrder.STATUS_DELIVERED:
+                return "ĐÃ GIAO";
+            case DeliveryOrder.STATUS_CANCELLED:
+                return "ĐÃ HỦY";
+            default:
+                return status.replace('_', ' ');
+        }
     }
 
     static class OrderViewHolder extends RecyclerView.ViewHolder {
