@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
+import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -23,6 +24,11 @@ import com.nhom404.bachhoa.admin.session.SessionManager;
 import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
+
+//Blur
+import android.graphics.RenderEffect;
+import android.graphics.Shader;
+import android.os.Build;
 
 import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
@@ -80,21 +86,31 @@ public class MainActivity extends AppCompatActivity {
             return true;
         });
 
-        ViewCompat.setOnApplyWindowInsetsListener(
-                findViewById(R.id.main),
-                (view, insets) -> {
-                    Insets bars = insets.getInsets(
-                            WindowInsetsCompat.Type.systemBars()
-                    );
-                    view.setPadding(
-                            bars.left,
-                            bars.top,
-                            bars.right,
-                            bars.bottom
-                    );
-                    return insets;
-                }
-        );
+//      Xử lý giao diện, tránh bị tràn
+        View content = findViewById(R.id.mainContent);
+
+        int left = content.getPaddingLeft();
+        int top = content.getPaddingTop();
+        int right = content.getPaddingRight();
+        int bottom = content.getPaddingBottom();
+
+        ViewCompat.setOnApplyWindowInsetsListener(content, (view, insets) -> {
+            Insets bars = insets.getInsets(
+                    WindowInsetsCompat.Type.statusBars()
+                            | WindowInsetsCompat.Type.displayCutout()
+            );
+
+            view.setPadding(
+                    left,
+                    top + bars.top,
+                    right,
+                    bottom
+            );
+
+            return insets;
+        });
+
+        ViewCompat.requestApplyInsets(content);
 
         progressSession = findViewById(R.id.progressSession);
         tvSessionStatus = findViewById(R.id.tvSessionStatus);
@@ -102,8 +118,11 @@ public class MainActivity extends AppCompatActivity {
         menuContainer = findViewById(R.id.menuContainer);
 
         btnRetrySession.setOnClickListener(view -> checkSession());
+//  Thực hiện chức năng btnLogout
+        View header = navigationView.getHeaderView(0); //Khai báo
+        ImageButton btnLogout = header.findViewById(R.id.btnLogout);
 
-        findViewById(R.id.btnLogout).setOnClickListener(view -> {
+        btnLogout.setOnClickListener(view -> {
             sessionManager.clearSession();
             openLogin();
         });
@@ -192,6 +211,34 @@ public class MainActivity extends AppCompatActivity {
                 btnRetrySession.setVisibility(View.VISIBLE);
             }
         });
+
+//        Blur background cho sidebar
+        View pageContent = drawerLayout.getChildAt(0);
+        drawerLayout.addDrawerListener(
+                new DrawerLayout.SimpleDrawerListener() {
+                    @Override
+                    public void onDrawerSlide(View drawerView, float slideOffset) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            float radius = 15f * slideOffset;
+
+                            pageContent.setRenderEffect(
+                                    RenderEffect.createBlurEffect(
+                                            radius,
+                                            radius,
+                                            Shader.TileMode.CLAMP
+                                    )
+                            );
+                        }
+                    }
+
+                    @Override
+                    public void onDrawerClosed(View drawerView) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            pageContent.setRenderEffect(null);
+                        }
+                    }
+                }
+        );
     }
 
     private boolean shouldIgnore(Call<JsonObject> call, String requestToken) {
