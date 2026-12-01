@@ -4,12 +4,13 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
-import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
+import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -23,15 +24,19 @@ import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
 
+import androidx.core.view.GravityCompat;
+import androidx.drawerlayout.widget.DrawerLayout;
+import com.google.android.material.navigation.NavigationView;
+
 public class MainActivity extends AppCompatActivity {
 
     private SessionManager sessionManager;
     private ProgressBar progressSession;
     private TextView tvSessionStatus;
     private Button btnRetrySession;
-    private View bottomNavigation;
-    private View navProducts;
-    private ScrollView homeContent;
+    private LinearLayout menuContainer;
+    private DrawerLayout drawerLayout;
+    private NavigationView navigationView;
 
     private Call<JsonObject> sessionCall;
 
@@ -48,6 +53,32 @@ public class MainActivity extends AppCompatActivity {
 
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_main);
+
+//        mở menu
+        drawerLayout = findViewById(R.id.main);
+        navigationView = findViewById(R.id.navigationView);
+
+        findViewById(R.id.btnOpenDrawer).setOnClickListener(view ->
+                drawerLayout.openDrawer(GravityCompat.START)
+        );
+
+//      Gắn sk cho sidebar
+        navigationView.setNavigationItemSelectedListener(item -> {
+            int id = item.getItemId();
+
+            drawerLayout.closeDrawer(GravityCompat.START);
+
+            if (id == R.id.navHome) {
+                // Đang ở trang chính, đóng sidebar là đủ.
+            } else if (id == R.id.navProducts) {
+                startActivity(new Intent(
+                        MainActivity.this,
+                        ProductListActivity.class
+                ));
+            }
+
+            return true;
+        });
 
         ViewCompat.setOnApplyWindowInsetsListener(
                 findViewById(R.id.main),
@@ -68,9 +99,7 @@ public class MainActivity extends AppCompatActivity {
         progressSession = findViewById(R.id.progressSession);
         tvSessionStatus = findViewById(R.id.tvSessionStatus);
         btnRetrySession = findViewById(R.id.btnRetrySession);
-        bottomNavigation = findViewById(R.id.bottomNavigation);
-        navProducts = findViewById(R.id.navProducts);
-        homeContent = findViewById(R.id.homeContent);
+        menuContainer = findViewById(R.id.menuContainer);
 
         btnRetrySession.setOnClickListener(view -> checkSession());
 
@@ -78,20 +107,6 @@ public class MainActivity extends AppCompatActivity {
             sessionManager.clearSession();
             openLogin();
         });
-
-        findViewById(R.id.navHome).setOnClickListener(view ->
-                homeContent.smoothScrollTo(0, 0)
-        );
-        navProducts.setOnClickListener(view ->
-                startActivity(new Intent(MainActivity.this, ProductListActivity.class))
-        );
-        findViewById(R.id.navOrders).setOnClickListener(view ->
-                Toast.makeText(
-                        MainActivity.this,
-                        R.string.feature_pending,
-                        Toast.LENGTH_SHORT
-                ).show()
-        );
     }
 
     @Override
@@ -101,12 +116,10 @@ public class MainActivity extends AppCompatActivity {
         if (isFinishing()) {
             return;
         }
-
         if (!sessionManager.hasSession()) {
             openLogin();
             return;
         }
-
         checkSession();
     }
 
@@ -115,14 +128,13 @@ public class MainActivity extends AppCompatActivity {
             sessionCall.cancel();
         }
 
-        bottomNavigation.setVisibility(View.GONE);
+        menuContainer.setVisibility(View.GONE);
         progressSession.setVisibility(View.VISIBLE);
         btnRetrySession.setVisibility(View.GONE);
         tvSessionStatus.setText(R.string.session_checking);
 
         String requestToken = sessionManager.getAccessToken();
         sessionCall = ApiClient.getApiService(this).getCurrentUser();
-
         sessionCall.enqueue(new Callback<JsonObject>() {
             @Override
             public void onResponse(
@@ -134,11 +146,9 @@ public class MainActivity extends AppCompatActivity {
                 }
 
                 progressSession.setVisibility(View.GONE);
-
                 if (response.code() == 401) {
                     return;
                 }
-
                 if (!response.isSuccessful()) {
                     tvSessionStatus.setText(getString(
                             R.string.session_http_error,
@@ -151,7 +161,6 @@ public class MainActivity extends AppCompatActivity {
                 JsonObject body = response.body();
                 String role = readString(body, "vai_tro");
                 String status = readString(body, "trang_thai");
-
                 if (!isAdminRole(role) || !"HOAT_DONG".equals(status)) {
                     sessionManager.clearSession();
                     Toast.makeText(
@@ -164,9 +173,10 @@ public class MainActivity extends AppCompatActivity {
                 }
 
                 sessionManager.saveSession(requestToken, role);
+                updateDrawerHeader(body, role);
                 setupRoleMenu(role);
                 tvSessionStatus.setText(R.string.session_valid);
-                bottomNavigation.setVisibility(View.VISIBLE);
+                menuContainer.setVisibility(View.VISIBLE);
             }
 
             @Override
@@ -177,7 +187,6 @@ public class MainActivity extends AppCompatActivity {
                 if (shouldIgnore(call, requestToken)) {
                     return;
                 }
-
                 progressSession.setVisibility(View.GONE);
                 tvSessionStatus.setText(R.string.session_network_error);
                 btnRetrySession.setVisibility(View.VISIBLE);
@@ -209,13 +218,12 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void setupRoleMenu(String role) {
-        navProducts.setVisibility(
-                "CHU_CUA_HANG".equals(role) ? View.VISIBLE : View.GONE
-        );
+        menuContainer.removeAllViews();
 
         int roleLabel;
         if ("CHU_CUA_HANG".equals(role)) {
             roleLabel = R.string.home_owner;
+            addFeature(R.string.home_products, ProductListActivity.class);
         } else if ("NHAN_VIEN_BAN_HANG".equals(role)) {
             roleLabel = R.string.home_sales_staff;
         } else {
@@ -224,6 +232,25 @@ public class MainActivity extends AppCompatActivity {
 
         TextView tvRole = findViewById(R.id.tvRole);
         tvRole.setText(getString(R.string.home_role, getString(roleLabel)));
+    }
+
+    private void addFeature(@StringRes int titleRes, Class<?> activityClass) {
+        Button button = new Button(this);
+        button.setText(titleRes);
+        button.setOnClickListener(view ->
+                startActivity(new Intent(MainActivity.this, activityClass))
+        );
+        menuContainer.addView(button);
+    }
+
+    private void updateDrawerHeader(JsonObject body, String role) {
+        View header = navigationView.getHeaderView(0);
+
+        TextView tvDrawerUser = header.findViewById(R.id.tvDrawerUser);
+        TextView tvDrawerRole = header.findViewById(R.id.tvDrawerRole);
+
+        tvDrawerUser.setText(readString(body, "ho_ten"));
+        tvDrawerRole.setText(role);
     }
 
     private void openLogin() {
