@@ -10,7 +10,8 @@ import retrofit2.Retrofit;
 import retrofit2.converter.gson.GsonConverterFactory;
 public class ApiClient {
     //Đợi đổi URL backend đang chạy bằng đt thật
-    private static final String BASE_URL = "http://127.0.0.1:3000/";
+//    private static final String BASE_URL = "https://four04-not-found-4m1b.onrender.com/";
+    private static final String BASE_URL = "http://192.168.1.13:3000/";
 
     private static ApiService apiService;
 
