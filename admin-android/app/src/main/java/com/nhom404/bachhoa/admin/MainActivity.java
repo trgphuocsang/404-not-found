@@ -4,13 +4,12 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
-import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
-import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -30,7 +29,9 @@ public class MainActivity extends AppCompatActivity {
     private ProgressBar progressSession;
     private TextView tvSessionStatus;
     private Button btnRetrySession;
-    private LinearLayout menuContainer;
+    private View bottomNavigation;
+    private View navProducts;
+    private ScrollView homeContent;
 
     private Call<JsonObject> sessionCall;
 
@@ -54,14 +55,12 @@ public class MainActivity extends AppCompatActivity {
                     Insets bars = insets.getInsets(
                             WindowInsetsCompat.Type.systemBars()
                     );
-
                     view.setPadding(
                             bars.left,
                             bars.top,
                             bars.right,
                             bars.bottom
                     );
-
                     return insets;
                 }
         );
@@ -69,7 +68,9 @@ public class MainActivity extends AppCompatActivity {
         progressSession = findViewById(R.id.progressSession);
         tvSessionStatus = findViewById(R.id.tvSessionStatus);
         btnRetrySession = findViewById(R.id.btnRetrySession);
-        menuContainer = findViewById(R.id.menuContainer);
+        bottomNavigation = findViewById(R.id.bottomNavigation);
+        navProducts = findViewById(R.id.navProducts);
+        homeContent = findViewById(R.id.homeContent);
 
         btnRetrySession.setOnClickListener(view -> checkSession());
 
@@ -77,6 +78,20 @@ public class MainActivity extends AppCompatActivity {
             sessionManager.clearSession();
             openLogin();
         });
+
+        findViewById(R.id.navHome).setOnClickListener(view ->
+                homeContent.smoothScrollTo(0, 0)
+        );
+        navProducts.setOnClickListener(view ->
+                startActivity(new Intent(MainActivity.this, ProductListActivity.class))
+        );
+        findViewById(R.id.navOrders).setOnClickListener(view ->
+                Toast.makeText(
+                        MainActivity.this,
+                        R.string.feature_pending,
+                        Toast.LENGTH_SHORT
+                ).show()
+        );
     }
 
     @Override
@@ -100,18 +115,15 @@ public class MainActivity extends AppCompatActivity {
             sessionCall.cancel();
         }
 
-        menuContainer.setVisibility(View.GONE);
+        bottomNavigation.setVisibility(View.GONE);
         progressSession.setVisibility(View.VISIBLE);
         btnRetrySession.setVisibility(View.GONE);
         tvSessionStatus.setText(R.string.session_checking);
 
-        // Ghi nhớ token để bỏ qua phản hồi thuộc phiên cũ.
         String requestToken = sessionManager.getAccessToken();
-
         sessionCall = ApiClient.getApiService(this).getCurrentUser();
 
         sessionCall.enqueue(new Callback<JsonObject>() {
-
             @Override
             public void onResponse(
                     Call<JsonObject> call,
@@ -124,7 +136,6 @@ public class MainActivity extends AppCompatActivity {
                 progressSession.setVisibility(View.GONE);
 
                 if (response.code() == 401) {
-                    // AuthInterceptor đảm nhiệm xóa phiên và điều hướng.
                     return;
                 }
 
@@ -138,30 +149,24 @@ public class MainActivity extends AppCompatActivity {
                 }
 
                 JsonObject body = response.body();
-
-                // /auth/toi trả vai_tro và trang_thai dạng snake_case.
                 String role = readString(body, "vai_tro");
                 String status = readString(body, "trang_thai");
 
                 if (!isAdminRole(role) || !"HOAT_DONG".equals(status)) {
                     sessionManager.clearSession();
-
                     Toast.makeText(
                             MainActivity.this,
                             R.string.login_admin_only,
                             Toast.LENGTH_LONG
                     ).show();
-
                     openLogin();
                     return;
                 }
 
-                // Cập nhật vai trò mới nhất lấy từ server.
                 sessionManager.saveSession(requestToken, role);
-
                 setupRoleMenu(role);
                 tvSessionStatus.setText(R.string.session_valid);
-                menuContainer.setVisibility(View.VISIBLE);
+                bottomNavigation.setVisibility(View.VISIBLE);
             }
 
             @Override
@@ -180,10 +185,7 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
-    private boolean shouldIgnore(
-            Call<JsonObject> call,
-            String requestToken
-    ) {
+    private boolean shouldIgnore(Call<JsonObject> call, String requestToken) {
         return call.isCanceled()
                 || isFinishing()
                 || isDestroyed()
@@ -197,7 +199,6 @@ public class MainActivity extends AppCompatActivity {
                 || !body.get(key).isJsonPrimitive()) {
             return null;
         }
-
         return body.get(key).getAsString();
     }
 
@@ -208,67 +209,29 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void setupRoleMenu(String role) {
-        menuContainer.removeAllViews();
+        navProducts.setVisibility(
+                "CHU_CUA_HANG".equals(role) ? View.VISIBLE : View.GONE
+        );
 
         int roleLabel;
-
-        // Chính sách menu đề xuất, cần thống nhất với nhóm.
         if ("CHU_CUA_HANG".equals(role)) {
             roleLabel = R.string.home_owner;
-
-            addPendingFeature(R.string.home_categories);
-            addPendingFeature(R.string.home_products);
-            addPendingFeature(R.string.home_suppliers);
-            addPendingFeature(R.string.home_batches);
-            addPendingFeature(R.string.home_stocktaking);
-            addPendingFeature(R.string.home_alerts);
-            addPendingFeature(R.string.home_sales);
-            addPendingFeature(R.string.home_orders);
-            addPendingFeature(R.string.home_reports);
-            addPendingFeature(R.string.home_promotions);
-
         } else if ("NHAN_VIEN_BAN_HANG".equals(role)) {
             roleLabel = R.string.home_sales_staff;
-
-            addPendingFeature(R.string.home_sales);
-            addPendingFeature(R.string.home_orders);
-
         } else {
             roleLabel = R.string.home_delivery_staff;
-
-            addPendingFeature(R.string.home_orders);
         }
 
         TextView tvRole = findViewById(R.id.tvRole);
-        tvRole.setText(getString(
-                R.string.home_role,
-                getString(roleLabel)
-        ));
-    }
-
-    private void addPendingFeature(@StringRes int titleRes) {
-        Button button = new Button(this);
-        button.setText(titleRes);
-
-        button.setOnClickListener(view ->
-                Toast.makeText(
-                        MainActivity.this,
-                        R.string.feature_pending,
-                        Toast.LENGTH_SHORT
-                ).show()
-        );
-
-        menuContainer.addView(button);
+        tvRole.setText(getString(R.string.home_role, getString(roleLabel)));
     }
 
     private void openLogin() {
         Intent intent = new Intent(this, LoginActivity.class);
-
         intent.addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK
                         | Intent.FLAG_ACTIVITY_CLEAR_TASK
         );
-
         startActivity(intent);
         finish();
     }
@@ -278,7 +241,6 @@ public class MainActivity extends AppCompatActivity {
         if (sessionCall != null) {
             sessionCall.cancel();
         }
-
         super.onDestroy();
     }
 }
