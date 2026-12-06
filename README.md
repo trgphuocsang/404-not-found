@@ -13,7 +13,7 @@ Dự án xây dựng hệ thống quản lý cửa hàng bách hóa gồm 3 thà
 
 **Điểm nhấn:** Quản lý tồn kho theo từng lô và áp dụng nguyên tắc **FEFO (First Expired, First Out)** – ưu tiên xuất bán lô hàng có hạn sử dụng gần nhất trước.
 
-##Cấu trúc dự án
+## Cấu trúc dự án
 
 ```text
 404-not-found/
@@ -36,6 +36,17 @@ Dự án xây dựng hệ thống quản lý cửa hàng bách hóa gồm 3 thà
 ### 1. Sơ đồ Use Case tổng quát
 
 ![Sơ đồ Use Case tổng quát](docs/diagrams/use_case_.svg)
+
+### 2. Sơ đồ Thực thể liên kết (ERD) & Cơ sở dữ liệu
+
+![Sơ đồ ERD Hệ thống quản lý cửa hàng bách hóa](docs/diagrams/erd.svg)
+
+- **Cơ sở dữ liệu:** PostgreSQL gồm **13 bảng nghiệp vụ**, quản lý tồn kho theo từng lô (`lo_hang`), xuất bán theo nguyên tắc **FEFO** và truy vết giá vốn thực tế tại bảng `chi_tiet_don_lo`.
+- **Hướng dẫn cài đặt & khởi tạo Database:** Xem tại [**`database/README.md`**](database/README.md).
+
+### 3. Tài liệu Phân tích & Thiết kế hệ thống (Tuần 9)
+
+- Xem chi tiết phân tích nghiệp vụ, tác nhân, Use Case, kiến trúc, API và quy tắc FEFO tại: [**`docs/tuan9/phan-tich-thiet-ke.md`**](docs/tuan9/phan-tich-thiet-ke.md).
 
 
 ## 🛠️ Công nghệ sử dụng
