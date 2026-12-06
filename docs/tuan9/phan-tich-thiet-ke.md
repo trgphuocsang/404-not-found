@@ -137,19 +137,75 @@ Cột `vai_tro` trong bảng `nguoi_dung` và middleware `phanQuyen(...vaiTroCho
 
 ## 6. Sơ đồ Use Case & Đặc tả Use Case trọng yếu
 
+> [!NOTE]
+> Sơ đồ dưới đây mô tả chi tiết sự phân quyền tương tác giữa **4 tác nhân** và các nhóm **Use Case nghiệp vụ** trên hệ thống (bên cạnh sơ đồ tổng quát dạng ảnh vector [`use_case_.svg`](../diagrams/use_case_.svg)).
+
+```mermaid
+flowchart LR
+    subgraph TacNhan["Tác nhân hệ thống"]
+        KH["Khách hàng\n(KHACH_HANG)"]
+        NVB["Nhân viên bán hàng\n(NHAN_VIEN_BAN_HANG)"]
+        NVG["Nhân viên giao hàng\n(NHAN_VIEN_GIAO_HANG)"]
+        CHU["Chủ cửa hàng\n(CHU_CUA_HANG)"]
+    end
+
+    subgraph HeThong["Hệ thống Quản lý Cửa hàng Bách hóa (404-not-found)"]
+        UC01["UC01: Đăng ký tài khoản khách hàng"]
+        UC02["UC02: Đăng nhập & cấp JWT theo vai trò"]
+        UC03["UC03: Quản lý danh mục, sản phẩm, mã vạch & NCC"]
+        UC04["UC04: Nhập hàng theo lô (giá nhập, HSD)"]
+        UC05["UC05: Bán hàng tại quầy & quét mã vạch (FEFO)"]
+        UC06["UC06: Duyệt sản phẩm, đặt đơn giao & chọn khung giờ"]
+        UC07["UC07: Xác nhận, phân công & cập nhật trạng thái giao"]
+        UC08["UC08: Kiểm kê kho, cảnh báo tồn thấp/cận hạn & hủy lô"]
+        UC09["UC09: Quản lý khuyến mãi lô cận hạn / sản phẩm / đơn"]
+        UC10["UC10: Xem báo cáo doanh thu & lãi gộp thực tế"]
+        UC11["UC11: Lưu mua thường xuyên & nhận thông báo"]
+    end
+
+    KH --> UC01
+    KH --> UC02
+    KH --> UC06
+    KH --> UC11
+
+    NVB --> UC02
+    NVB --> UC05
+    NVB --> UC07
+    NVB --> UC08
+
+    NVG --> UC02
+    NVG --> UC07
+
+    CHU --> UC02
+    CHU --> UC03
+    CHU --> UC04
+    CHU --> UC05
+    CHU --> UC07
+    CHU --> UC08
+    CHU --> UC09
+    CHU --> UC10
+```
+
+<details>
+<summary><b>Xem thêm: Sơ đồ Use Case tổng quát dạng ảnh vector (draw.io / SVG)</b></summary>
+
 ![Sơ đồ Use Case tổng quát](../diagrams/use_case_.svg)
+
+</details>
 
 | Mã UC | Tên Use Case | Tác nhân | Tiền điều kiện & Luồng chính | Ngoại lệ & Tình trạng |
 |---|---|---|---|---|
-| **UC-01** | Đăng ký tài khoản | Khách hàng | Nhập họ tên, SĐT, mật khẩu, email (tùy chọn); Backend validate, băm `bcrypt` và tạo tài khoản `KHACH_HANG`. | Trùng SĐT/email (409), thiếu dữ liệu (400). **Đã có API `POST /auth/dang-ky`.** |
-| **UC-02** | Đăng nhập | 4 tác nhân | Nhập SĐT và mật khẩu; Backend kiểm tra `bcrypt`, kiểm tra `trang_thai = 'HOAT_DONG'` và cấp JWT. | Sai thông tin (401), tài khoản bị khóa (403). **Đã có API `POST /auth/dang-nhap`.** |
-| **UC-03** | Quản lý danh mục / sản phẩm / NCC | Chủ cửa hàng | Tạo, xem, cập nhật danh mục, sản phẩm (`ma_vach` duy nhất) và nhà cung cấp. | Trùng mã/barcode (409), dữ liệu âm (400). **Đã có CSDL; API đang triển khai.** |
-| **UC-04** | Nhập hàng theo lô | Chủ cửa hàng | Chọn sản phẩm & NCC; nhập số lượng, giá nhập, ngày sản xuất, hạn dùng; Backend tạo lô mới. | Số lượng $\le 0$, giá $< 0$ hoặc ngày SX $>$ HSD. **Đã có CSDL; API đang triển khai.** |
-| **UC-05** | Bán hàng tại quầy theo FEFO | Nhân viên bán hàng | Quét mã vạch/chọn sản phẩm; Backend khóa các lô theo `han_su_dung ASC`, trừ tồn và ghi `chi_tiet_don_lo`. | Không đủ tồn: `ROLLBACK` toàn bộ giao dịch. **Đã có CSDL & chỉ mục FEFO; API đang triển khai.** |
-| **UC-06** | Đặt đơn giao hàng | Khách hàng | Chọn sản phẩm, địa chỉ, khung giờ giao; Backend kiểm tra tồn FEFO, tính tiền và tạo đơn. | Hết hàng hoặc khuyến mãi hết hạn/hết lượt. **Đã có CSDL; API đang triển khai.** |
-| **UC-07** | Kiểm kê & Hủy hàng hết hạn | Chủ cửa hàng, NV bán hàng | Đối chiếu tồn thực tế theo lô (`kiem_ke`) hoặc tiêu hủy lô hết hạn (`huy_hang`). | Số lượng thực tế âm hoặc hủy vượt tồn còn. **Đã có CSDL; API đang triển khai.** |
-| **UC-08** | Xem báo cáo doanh thu & lãi gộp | Chủ cửa hàng | Chọn khoảng thời gian; Backend tổng hợp doanh thu thuần trừ tổng `thanh_tien_gia_von` từ `chi_tiet_don_lo`. | Khoảng ngày không hợp lệ (400). **Đã có truy vấn chuẩn; API đang triển khai.** |
-| **UC-09** | Mua thường xuyên & Thông báo | Khách hàng | Lưu sản phẩm mua quen, bật nhận thông báo khi có khuyến mãi cận hạn và xem thông báo đơn hàng. | Chỉ đọc dữ liệu thuộc tài khoản đang đăng nhập. **Đã có CSDL; API đang triển khai.** |
+| **UC01** | Đăng ký tài khoản khách hàng | Khách hàng | Nhập họ tên, SĐT, mật khẩu, email (tùy chọn); Backend kiểm tra hợp lệ, băm `bcrypt` và tạo tài khoản `KHACH_HANG`. | Trùng SĐT/email (409), thiếu dữ liệu (400). **Đã có API `POST /auth/dang-ky`.** |
+| **UC02** | Đăng nhập & cấp JWT | 4 tác nhân | Nhập SĐT và mật khẩu; Backend kiểm tra `bcrypt`, kiểm tra `trang_thai = 'HOAT_DONG'` và cấp JWT kèm `vai_tro`. | Sai thông tin (401), tài khoản bị khóa (403). **Đã có API `POST /auth/dang-nhap`.** |
+| **UC03** | Quản lý danh mục, sản phẩm & NCC | Chủ cửa hàng | Tạo, xem, cập nhật danh mục, sản phẩm (`ma_vach` duy nhất) và thông tin nhà cung cấp. | Trùng mã/barcode (409), giá/tồn tối thiểu âm (400). **Đã có CSDL; API đang triển khai.** |
+| **UC04** | Nhập hàng theo lô | Chủ cửa hàng | Chọn sản phẩm & NCC; nhập `so_luong_nhap`, `gia_nhap`, ngày sản xuất, `han_su_dung`; Backend tạo lô mới. | Số lượng $\le 0$, giá $< 0$ hoặc ngày SX $>$ HSD. **Đã có CSDL; API đang triển khai.** |
+| **UC05** | Bán hàng tại quầy (FEFO) | Chủ cửa hàng, NV bán hàng | Quét mã vạch/chọn sản phẩm; Backend khóa các lô theo `han_su_dung ASC`, trừ tồn và ghi `chi_tiet_don_lo`. | Không đủ tồn: `ROLLBACK` toàn bộ giao dịch. **Đã có CSDL & chỉ mục FEFO; API đang triển khai.** |
+| **UC06** | Duyệt sản phẩm & đặt đơn giao | Khách hàng | Duyệt/tìm sản phẩm, chọn địa chỉ, khung giờ giao; Backend kiểm tra tồn FEFO, tính tiền và tạo đơn. | Hết hàng hoặc khuyến mãi hết hạn/hết lượt. **Đã có CSDL; API đang triển khai.** |
+| **UC07** | Xử lý & cập nhật trạng thái đơn giao | Chủ cửa hàng, NV bán hàng, NV giao hàng | Xác nhận đơn (`DA_XAC_NHAN`), phân công NV giao (`DANG_GIAO`) và cập nhật hoàn thành (`HOAN_THANH`). | Sai luồng chuyển trạng thái hoặc không phải đơn được gán. **Đã có CSDL; API đang triển khai.** |
+| **UC08** | Kiểm kê, cảnh báo & hủy lô hết hạn | Chủ cửa hàng, NV bán hàng | Xem cảnh báo tồn thấp/cận hạn (< 7 ngày), lập phiếu kiểm kê (`kiem_ke`) hoặc tiêu hủy lô (`huy_hang`). | Số lượng thực tế âm hoặc hủy vượt tồn còn. **Đã có CSDL; API đang triển khai.** |
+| **UC09** | Quản lý khuyến mãi | Chủ cửa hàng | Tạo, sửa chương trình giảm giá áp dụng cho `LO_CAN_HAN`, `SAN_PHAM` hoặc `DON_HANG`. | Sai khoảng ngày, tỷ lệ % $> 100$ hoặc chọn nhầm lô khác sản phẩm. **Đã có CSDL; API đang triển khai.** |
+| **UC10** | Xem báo cáo doanh thu & lãi gộp | Chủ cửa hàng | Chọn khoảng thời gian; Backend tổng hợp doanh thu thuần trừ tổng `thanh_tien_gia_von` từ `chi_tiet_don_lo`. | Khoảng ngày không hợp lệ (400). **Đã có truy vấn chuẩn; API đang triển khai.** |
+| **UC11** | Mua thường xuyên & thông báo | Khách hàng | Lưu sản phẩm mua quen, bật nhận thông báo khi có khuyến mãi cận hạn và xem thông báo đơn hàng. | Chỉ đọc dữ liệu thuộc tài khoản đang đăng nhập. **Đã có CSDL; API đang triển khai.** |
 
 ---
 
@@ -166,9 +222,26 @@ Hệ thống tổ chức theo mô hình **Client – Server**. Hai ứng dụng 
 | **Image Storage** | Supabase Storage | Lưu trữ ảnh sản phẩm, danh mục, ảnh đại diện; CSDL lưu URL. |
 | **Deployment** | Render | Triển khai Backend Web Service để Admin và Client kết nối qua Internet. |
 
-**Luồng dữ liệu tổng quát:**
-```text
-Android Admin / Flutter Client  ──(HTTPS REST API + JWT)──▶  Node.js + Express  ──(pg Pool + Transaction)──▶  PostgreSQL (Local / Supabase)
+```mermaid
+flowchart LR
+    subgraph ClientSide["Ứng dụng Di động (Không kết nối trực tiếp DB)"]
+        Admin["Android Admin\n(Java, XML, Retrofit 2)"]
+        Client["Flutter Client\n(Dart, shared_preferences)"]
+    end
+
+    subgraph ServerSide["Backend API Server (Render)"]
+        API["Node.js + Express\n(JWT, bcrypt, FEFO Transaction)"]
+    end
+
+    subgraph DataSide["Lưu trữ & Dữ liệu (Supabase)"]
+        DB[("PostgreSQL\n13 bảng nghiệp vụ")]
+        Storage[("Supabase Storage\nLưu ảnh sản phẩm / avatar")]
+    end
+
+    Admin -->|"HTTPS REST API + Bearer JWT"| API
+    Client -->|"HTTPS REST API + Bearer JWT"| API
+    API -->|"pg Pool (SQL tham số hóa $1, $2)"| DB
+    API -->|"Upload ảnh & lấy URL"| Storage
 ```
 
 ---
@@ -177,7 +250,160 @@ Android Admin / Flutter Client  ──(HTTPS REST API + JWT)──▶  Node.js +
 
 Tài liệu chi tiết và hướng dẫn tự khởi tạo Database Local (`bach_hoa_404`) xem tại: [**`database/README.md`**](../../database/README.md).
 
+> [!NOTE]
+> **Tính toàn vẹn dữ liệu:** Tất cả **13 bảng** liên kết chặt chẽ qua khóa chính (`PK`), khóa ngoại (`FK`), khóa duy nhất (`UK`) và ràng buộc `CHECK`, bảo đảm xuất kho **FEFO** trong Transaction không bao giờ làm tồn kho âm và giữ nguyên giá vốn lịch sử tại thời điểm bán.
+
+```mermaid
+erDiagram
+    nguoi_dung {
+        int id PK
+        varchar ma_nguoi_dung UK
+        varchar ho_ten
+        varchar so_dien_thoai UK
+        varchar email UK
+        varchar vai_tro
+        varchar trang_thai
+    }
+    danh_muc {
+        int id PK
+        varchar ma_danh_muc UK
+        varchar ten_danh_muc UK
+        varchar trang_thai
+    }
+    nha_cung_cap {
+        int id PK
+        varchar ma_ncc UK
+        varchar ten_ncc
+        varchar so_dien_thoai UK
+        varchar trang_thai
+    }
+    san_pham {
+        int id PK
+        varchar ma_san_pham UK
+        varchar ma_vach UK
+        int danh_muc_id FK
+        varchar ten_san_pham
+        numeric gia_ban
+        int ton_toi_thieu
+    }
+    lo_hang {
+        int id PK
+        varchar ma_lo UK
+        int san_pham_id FK
+        int nha_cung_cap_id FK
+        int nguoi_nhap_id FK
+        int so_luong_nhap
+        int so_luong_con
+        numeric gia_nhap
+        date han_su_dung
+        varchar trang_thai
+    }
+    khuyen_mai {
+        int id PK
+        varchar ma_khuyen_mai UK
+        varchar loai_khuyen_mai
+        varchar pham_vi_ap_dung
+        int san_pham_id FK
+        int lo_hang_id FK
+        numeric gia_tri_giam
+        timestamptz ngay_bat_dau
+        timestamptz ngay_ket_thuc
+    }
+    don_hang {
+        int id PK
+        varchar ma_don_hang UK
+        int khach_hang_id FK
+        int nhan_vien_ban_id FK
+        int nhan_vien_giao_id FK
+        int khuyen_mai_id FK
+        varchar loai_don
+        varchar trang_thai
+        numeric tong_tien_hang
+        numeric tien_giam_gia
+        numeric tong_thanh_toan
+    }
+    chi_tiet_don {
+        int id PK
+        int don_hang_id FK
+        int san_pham_id FK
+        int khuyen_mai_id FK
+        int so_luong
+        numeric don_gia_ban
+        numeric tien_giam
+        numeric thanh_tien
+    }
+    chi_tiet_don_lo {
+        int id PK
+        int chi_tiet_don_id FK
+        int lo_hang_id FK
+        int so_luong_xuat
+        numeric gia_nhap_tai_thoi_diem_ban
+        numeric thanh_tien_gia_von
+    }
+    kiem_ke {
+        int id PK
+        varchar ma_kiem_ke UK
+        int lo_hang_id FK
+        int nguoi_kiem_ke_id FK
+        int so_luong_he_thong
+        int so_luong_thuc_te
+        int chenh_lech
+    }
+    huy_hang {
+        int id PK
+        varchar ma_phieu_huy UK
+        int lo_hang_id FK
+        int nguoi_huy_id FK
+        int so_luong_huy
+        numeric tong_gia_tri_huy
+        varchar nguyen_nhan
+    }
+    mua_thuong_xuyen {
+        int id PK
+        int khach_hang_id FK
+        int san_pham_id FK
+        int so_luong_mac_dinh
+        boolean nhan_thong_bao_km
+    }
+    thong_bao {
+        int id PK
+        int nguoi_nhan_id FK
+        varchar loai_thong_bao
+        int don_hang_id FK
+        int khuyen_mai_id FK
+        int lo_hang_id FK
+        boolean da_doc
+    }
+
+    danh_muc ||--o{ san_pham : "phan_loai"
+    san_pham ||--o{ lo_hang : "nhap_lo"
+    nha_cung_cap ||--o{ lo_hang : "cung_ung"
+    nguoi_dung ||--o{ lo_hang : "nhap_kho"
+    san_pham ||--o{ khuyen_mai : "km_san_pham"
+    lo_hang ||--o{ khuyen_mai : "km_lo_can_han"
+    nguoi_dung ||--o{ don_hang : "mua_ban_giao"
+    khuyen_mai ||--o{ don_hang : "ap_dung_don"
+    don_hang ||--|{ chi_tiet_don : "gom_dong_don"
+    san_pham ||--o{ chi_tiet_don : "dat_mua"
+    chi_tiet_don ||--|{ chi_tiet_don_lo : "tach_lo_FEFO"
+    lo_hang ||--o{ chi_tiet_don_lo : "xuat_tu_lo"
+    lo_hang ||--o{ kiem_ke : "kiem_ke_lo"
+    nguoi_dung ||--o{ kiem_ke : "thuc_hien"
+    lo_hang ||--o{ huy_hang : "tieu_huy_lo"
+    nguoi_dung ||--o{ huy_hang : "lap_phieu_huy"
+    nguoi_dung ||--o{ mua_thuong_xuyen : "mua_quen"
+    san_pham ||--o{ mua_thuong_xuyen : "duoc_luu"
+    nguoi_dung ||--o{ thong_bao : "nhan_tb"
+    don_hang ||--o{ thong_bao : "tb_don_hang"
+    lo_hang ||--o{ thong_bao : "tb_can_han"
+```
+
+<details>
+<summary><b>Xem thêm: Sơ đồ ERD đầy đủ dạng ảnh vector (erd.svg)</b></summary>
+
 ![Sơ đồ Thực thể liên kết (ERD)](../diagrams/erd.svg)
+
+</details>
 
 ### 8.1. Tổng hợp 13 bảng nghiệp vụ (theo [`database/schema.sql`](../../database/schema.sql))
 | STT | Bảng | Vai trò chính | Số bản ghi mẫu (`seed.sql`) |
@@ -248,6 +474,35 @@ Khi khách mua **7 đơn vị**:
 - Bảng `chi_tiet_don_lo` ghi 2 bản ghi tương ứng với giá vốn: $5 \times 8.000 + 2 \times 8.500 = 57.000\text{đ}$.
 
 ### 10.3. Quy trình Transaction chống bán vượt tồn kho
+
+> [!IMPORTANT]
+> Mọi giao dịch bán hàng tại quầy (`TAI_QUAY`) hoặc đặt đơn giao (`GIAO_HANG`) phải thực hiện trong cùng một PostgreSQL Transaction kèm khóa dòng `SELECT ... FOR UPDATE` để tránh xung đột khi nhiều người mua đồng thời.
+
+```mermaid
+sequenceDiagram
+    actor User as Nhân viên / Khách hàng
+    participant API as Backend (Node.js)
+    participant DB as PostgreSQL (lo_hang & don_hang)
+
+    User->>API: Gửi yêu cầu tạo đơn (san_pham_id, so_luong)
+    API->>DB: BEGIN Transaction
+    API->>DB: SELECT lo_hang WHERE san_pham_id = $1 AND trang_thai = 'CON_HANG' AND han_su_dung >= CURRENT_DATE ORDER BY han_su_dung ASC FOR UPDATE
+    DB-->>API: Danh sách lô khả dụng đã khóa dòng
+
+    alt Tổng so_luong_con < so_luong mua
+        API->>DB: ROLLBACK
+        API-->>User: 409 / 400 (Không đủ tồn kho khả dụng)
+    else Đủ tồn kho khả dụng
+        loop Phân bổ từng lô theo thứ tự FEFO
+            API->>DB: UPDATE lo_hang SET so_luong_con = so_luong_con - x (đổi HET_HANG nếu = 0)
+            API->>DB: INSERT chi_tiet_don_lo (so_luong_xuat, gia_nhap_tai_thoi_diem_ban, thanh_tien_gia_von)
+        end
+        API->>DB: INSERT don_hang & chi_tiet_don
+        API->>DB: COMMIT
+        API-->>User: 201 Created (Trả hóa đơn / đơn hàng)
+    end
+```
+
 1. Mở PostgreSQL Transaction (`BEGIN`).
 2. Truy vấn và khóa dòng các lô khả dụng theo thứ tự FEFO bằng `SELECT ... FOR UPDATE`.
 3. Kiểm tra tổng `SUM(so_luong_con)`: nếu nhỏ hơn số lượng cần mua thì `ROLLBACK` ngay lập tức và trả lỗi không đủ tồn.
@@ -277,13 +532,13 @@ Khi khách mua **7 đơn vị**:
 
 ## 12. Phân công thành viên và kế hoạch thực hiện
 
-| Thành viên | Vai trò | Phạm vi phụ trách chính | Tỷ trọng |
-|---|---|---|---:|
-| **Phước Điều** (TV1) | Backend lõi, FEFO, hạ tầng & GitHub | `auth`, `lo-hang`, bán tại quầy, đơn hàng, kiểm kê, cảnh báo, lãi gộp, upload ảnh, deploy Render. | 22% |
-| **Thành Ân** (TV2) | CSDL, phân tích, Backend phụ trợ, kiểm thử & báo cáo | Use Case, ERD, `schema.sql`, `seed.sql`, `database/README.md`, route phụ trợ (`danh-muc`, `san-pham`, `nha-cung-cap`, `khuyen-mai`, `mua-thuong-xuyen`, `thong-bao`, báo cáo thống kê), tài liệu API & 25 ca kiểm thử. | 18% |
-| **Thúy Vy** (TV3) | Flutter Client | Toàn bộ ứng dụng khách hàng Flutter, tích hợp REST API, xuất APK release, phối hợp video demo. | 20% |
-| **Khải Đông** (TV4) | Android Admin – Khung app & Kho | Đăng nhập, phân quyền, khung Retrofit + Interceptor, quản lý danh mục, sản phẩm, nhà cung cấp, nhập lô, kiểm kê, cảnh báo. | 20% |
-| **Phước Sang** (TV5) | Android Admin – Bán hàng & Vận hành | Bán hàng tại quầy (quét mã vạch), xử lý đơn giao, báo cáo/biểu đồ doanh thu – lãi gộp, khuyến mãi. | 20% |
+| Thành viên | Vai trò | Phạm vi phụ trách chính |
+|---|---|---|
+| **Phước Điều** | Backend lõi, FEFO, hạ tầng & GitHub | `auth`, `lo-hang`, bán tại quầy, đơn hàng, kiểm kê, cảnh báo, lãi gộp, upload ảnh, deploy Render. |
+| **Thành Ân** | CSDL, phân tích, Backend phụ trợ, kiểm thử & báo cáo | Use Case, ERD, `schema.sql`, `seed.sql`, `database/README.md`, route phụ trợ (`danh-muc`, `san-pham`, `nha-cung-cap`, `khuyen-mai`, `mua-thuong-xuyen`, `thong-bao`, báo cáo thống kê), tài liệu API & 25 ca kiểm thử. |
+| **Thúy Vy** | Flutter Client | Toàn bộ ứng dụng khách hàng Flutter, tích hợp REST API, xuất APK release, phối hợp video demo. |
+| **Khải Đông** | Android Admin – Khung app & Kho | Đăng nhập, phân quyền, khung Retrofit + Interceptor, quản lý danh mục, sản phẩm, nhà cung cấp, nhập lô, kiểm kê, cảnh báo. |
+| **Phước Sang** | Android Admin – Bán hàng & Vận hành | Bán hàng tại quầy (quét mã vạch), xử lý đơn giao, báo cáo/biểu đồ doanh thu – lãi gộp, khuyến mãi. |
 
 ### Mốc phối hợp dự kiến
 | Thời gian | Mục tiêu cần đạt |
