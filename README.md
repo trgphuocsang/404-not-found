@@ -2,6 +2,12 @@
 
 # HỆ THỐNG QUẢN LÝ CỬA HÀNG BÁCH HÓA KHU DÂN CƯ
 
+| | |
+|---|---|
+| **API đang chạy** | https://four04-not-found-4m1b.onrender.com (kiểm tra: [`/health`](https://four04-not-found-4m1b.onrender.com/health)) |
+| **Phân tích & Thiết kế** | [docs/phan-tich-thiet-ke.md](docs/phan-tich-thiet-ke.md) |
+| **Cơ sở dữ liệu** | [database/README.md](database/README.md) (`13 bảng` · `FEFO`) |
+
 ## Giới thiệu
 
 Dự án xây dựng hệ thống quản lý cửa hàng bách hóa gồm 3 thành phần:
