@@ -2,7 +2,6 @@ package com.nhom404.bachhoa.admin;
 
 import android.content.Intent;
 import android.os.Bundle;
-import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -100,9 +99,9 @@ public class MainActivity extends AppCompatActivity {
             sessionCall.cancel();
         }
 
-        menuContainer.setVisibility(View.GONE);
-        progressSession.setVisibility(View.VISIBLE);
-        btnRetrySession.setVisibility(View.GONE);
+        menuContainer.setVisibility(android.view.View.GONE);
+        progressSession.setVisibility(android.view.View.VISIBLE);
+        btnRetrySession.setVisibility(android.view.View.GONE);
         tvSessionStatus.setText(R.string.session_checking);
 
         // Ghi nhớ token để bỏ qua phản hồi thuộc phiên cũ
@@ -121,7 +120,7 @@ public class MainActivity extends AppCompatActivity {
                     return;
                 }
 
-                progressSession.setVisibility(View.GONE);
+                progressSession.setVisibility(android.view.View.GONE);
 
                 if (response.code() == 401) {
                     // AuthInterceptor đảm nhiệm xóa phiên và điều hướng
@@ -133,7 +132,7 @@ public class MainActivity extends AppCompatActivity {
                             R.string.session_http_error,
                             response.code()
                     ));
-                    btnRetrySession.setVisibility(View.VISIBLE);
+                    btnRetrySession.setVisibility(android.view.View.VISIBLE);
                     return;
                 }
 
@@ -160,7 +159,7 @@ public class MainActivity extends AppCompatActivity {
 
                 setupRoleMenu(role);
                 tvSessionStatus.setText(R.string.session_valid);
-                menuContainer.setVisibility(View.VISIBLE);
+                menuContainer.setVisibility(android.view.View.VISIBLE);
             }
 
             @Override
@@ -172,9 +171,9 @@ public class MainActivity extends AppCompatActivity {
                     return;
                 }
 
-                progressSession.setVisibility(View.GONE);
+                progressSession.setVisibility(android.view.View.GONE);
                 tvSessionStatus.setText(R.string.session_network_error);
-                btnRetrySession.setVisibility(View.VISIBLE);
+                btnRetrySession.setVisibility(android.view.View.VISIBLE);
             }
         });
     }
@@ -223,8 +222,8 @@ public class MainActivity extends AppCompatActivity {
             addPendingFeature(R.string.home_alerts);
             addSaleFeature();
             addOrdersFeature();
-            addPendingFeature(R.string.home_reports);
-            addPendingFeature(R.string.home_promotions);
+            addReportsFeature();
+            addPromotionsFeature();
 
         } else if ("NHAN_VIEN_BAN_HANG".equals(role)) {
             roleLabel = R.string.home_sales_staff;
@@ -269,6 +268,18 @@ public class MainActivity extends AppCompatActivity {
         menuContainer.addView(button);
     }
 
+    private void addPromotionsFeature() {
+        Button button = new Button(this);
+        button.setText(R.string.home_promotions);
+
+        button.setOnClickListener(view -> {
+            Intent intent = new Intent(MainActivity.this, PromotionsActivity.class);
+            startActivity(intent);
+        });
+
+        menuContainer.addView(button);
+    }
+
     private void addPendingFeature(@StringRes int titleRes) {
         Button button = new Button(this);
         button.setText(titleRes);
@@ -296,6 +307,17 @@ public class MainActivity extends AppCompatActivity {
         finish();
     }
 
+    private void addReportsFeature() {
+        Button button = new Button(this);
+        button.setText(R.string.home_reports);
+
+        button.setOnClickListener(view -> {
+            Intent intent = new Intent(MainActivity.this, ReportsActivity.class);
+            startActivity(intent);
+        });
+
+        menuContainer.addView(button);
+    }
     @Override
     protected void onDestroy() {
         if (sessionCall != null) {

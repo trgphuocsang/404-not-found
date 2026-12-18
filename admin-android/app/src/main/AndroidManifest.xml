@@ -18,6 +18,9 @@
         android:theme="@style/Theme.BachHoaAdmin"
         android:usesCleartextTraffic="true">
         <activity
+            android:name=".PromotionsActivity"
+            android:exported="false" />
+        <activity
             android:name=".ConnectionCheckActivity"
             android:exported="false" />
         <activity
@@ -40,6 +43,10 @@
 
         <activity
             android:name=".OrdersActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ReportsActivity"
             android:exported="false" />
     </application>
 
