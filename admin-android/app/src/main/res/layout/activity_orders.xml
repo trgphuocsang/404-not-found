@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/ordersRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -9,34 +10,57 @@
     android:paddingTop="14dp"
     android:paddingBottom="12dp">
 
+    <!-- Header đồng nhất bố cục với Báo cáo, giữ màu gốc của Xử lý đơn giao -->
     <LinearLayout
+        android:id="@+id/layoutOrdersHeader"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnBackOrders"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:text="Quay lại"
+            android:textAllCaps="false"
+            android:textSize="13sp"
+            app:cornerRadius="20dp" />
+
         <TextView
+            android:id="@+id/tvOrdersTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
             android:layout_marginEnd="12dp"
             android:layout_weight="1"
             android:maxLines="1"
             android:ellipsize="end"
-            android:text="Xử lý đơn giao hàng"
-            android:textSize="20sp"
+            android:text="XỬ LÝ ĐƠN GIAO"
+            android:textSize="19sp"
             android:textStyle="bold" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnRefreshOrders"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:minHeight="40dp"
+            android:layout_height="40dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
             android:paddingStart="14dp"
             android:paddingEnd="14dp"
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:text="Tải lại"
-            android:textSize="13sp" />
+            android:textAllCaps="false"
+            android:textSize="13sp"
+            app:cornerRadius="20dp" />
     </LinearLayout>
 
     <!-- trạng thái 1: đang tải -->

@@ -3,6 +3,7 @@ package com.nhom404.bachhoa.admin;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -10,6 +11,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
@@ -20,11 +22,15 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.snackbar.Snackbar;
 
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.OnOrderActionListener {
+
+    private static final String TAG = "Nhom404_Orders";
+    private static final String STATE_ORDERS = "state_orders_list";
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final List<DeliveryOrder> orderItems = new ArrayList<>();
@@ -63,6 +69,7 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
         tvOrdersStatusMessage = findViewById(R.id.tvOrdersStatusMessage);
         rvOrders = findViewById(R.id.rvOrders);
 
+        Button btnBack = findViewById(R.id.btnBackOrders);
         Button btnRefresh = findViewById(R.id.btnRefreshOrders);
         Button btnRetry = findViewById(R.id.btnRetryOrders);
 
@@ -70,11 +77,36 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
         ordersAdapter = new OrdersAdapter(this);
         rvOrders.setAdapter(ordersAdapter);
 
+        if (btnBack != null) {
+            btnBack.setOnClickListener(v -> finish());
+        }
         btnRefresh.setOnClickListener(v -> loadOrders());
         btnRetry.setOnClickListener(v -> loadOrders());
 
-        seedSampleOrders();
+        if (savedInstanceState != null) {
+            Serializable saved = savedInstanceState.getSerializable(STATE_ORDERS);
+            if (saved instanceof List<?>) {
+                orderItems.clear();
+                for (Object item : (List<?>) saved) {
+                    if (item instanceof DeliveryOrder) {
+                        orderItems.add((DeliveryOrder) item);
+                    }
+                }
+            }
+        }
+
+        if (orderItems.isEmpty()) {
+            seedSampleOrders();
+        }
         loadOrders();
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (!orderItems.isEmpty() && orderItems.get(0) instanceof Serializable) {
+            outState.putSerializable(STATE_ORDERS, new ArrayList<>(orderItems));
+        }
     }
 
     private void seedSampleOrders() {
@@ -131,6 +163,7 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
     }
 
     private void showErrorState(String message) {
+        Log.e(TAG, message);
         layoutLoading.setVisibility(View.GONE);
         layoutErrorOrEmpty.setVisibility(View.VISIBLE);
         rvOrders.setVisibility(View.GONE);
@@ -228,10 +261,6 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
                 .setMessage("Chuyển đơn #" + order.getOrderCode()
                         + " từ [" + currentLabel + "] sang [" + nextLabel + "]?")
                 .setPositiveButton("Đồng ý", (dialog, which) -> {
-                    if (DeliveryOrder.STATUS_PENDING.equals(order.getStatus())
-                            && (order.getAssignedShipper() == null || order.getAssignedShipper().trim().isEmpty())) {
-                        order.setAssignedShipper(shipperCandidates[0]);
-                    }
                     order.setStatus(nextStatus);
                     if (position >= 0 && position < orderItems.size()) {
                         ordersAdapter.notifyItemChanged(position);
@@ -245,6 +274,31 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
                     ).show();
                 })
                 .setNegativeButton("Hủy", null)
+                .show();
+    }
+
+    // Gọi hàm này từ listener adapter nếu item có nút Hủy đơn
+    public void onCancelOrder(DeliveryOrder order, int position, String cancelledStatus) {
+        if (order == null || cancelledStatus == null) {
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Xác nhận hủy đơn")
+                .setMessage("Bạn có chắc muốn hủy đơn #" + order.getOrderCode() + " không?")
+                .setPositiveButton("Hủy đơn", (dialog, which) -> {
+                    order.setStatus(cancelledStatus);
+                    if (position >= 0 && position < orderItems.size()) {
+                        ordersAdapter.notifyItemChanged(position);
+                    } else {
+                        ordersAdapter.notifyDataSetChanged();
+                    }
+                    Snackbar.make(
+                            rvOrders,
+                            "Đã hủy đơn #" + order.getOrderCode(),
+                            Snackbar.LENGTH_SHORT
+                    ).show();
+                })
+                .setNegativeButton("Không", null)
                 .show();
     }
 
