@@ -11,7 +11,6 @@
         android:layout_height="match_parent"
         android:orientation="vertical"
         android:padding="20dp">
-
         <TextView
             android:id="@+id/btnBack"
             android:layout_width="wrap_content"
@@ -54,48 +53,16 @@
             android:paddingEnd="16dp"
             android:singleLine="true"
             android:textSize="14sp" />
-
-        <com.google.android.material.card.MaterialCardView
+        <!--        Trạng thái loading  -->
+        <include layout="@layout/view_content_state" />
+        <!--                            -->
+        <LinearLayout
+            android:id="@+id/productContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="28dp"
-            app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-            app:cardCornerRadius="20dp"
-            app:cardElevation="0dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:padding="28dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="📦"
-                    android:textSize="40sp" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:gravity="center"
-                    android:text="Chưa có dữ liệu sản phẩm"
-                    android:textColor="?attr/colorOnSurface"
-                    android:textSize="18sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:gravity="center"
-                    android:text="Danh sách sẽ hiển thị tại đây sau khi kết nối API sản phẩm."
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="14sp" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+            android:layout_marginTop="16dp"
+            android:orientation="vertical"
+            android:visibility="gone" />
 
     </LinearLayout>
 </ScrollView>

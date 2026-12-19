@@ -7,4 +7,8 @@
     <item
         android:id="@+id/navProducts"
         android:title="Quản lý sản phẩm" />
+
+    <item
+        android:id="@+id/navSales"
+        android:title="@string/home_sales"/>
 </menu>

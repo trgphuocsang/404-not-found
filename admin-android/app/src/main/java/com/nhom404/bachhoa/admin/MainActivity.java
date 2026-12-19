@@ -81,6 +81,12 @@ public class MainActivity extends AppCompatActivity {
                         MainActivity.this,
                         ProductListActivity.class
                 ));
+            } else if (id == R.id.navSales) {
+                Toast.makeText(
+                        this,
+                        R.string.feature_pending,
+                        Toast.LENGTH_SHORT
+                ).show();
             }
 
             return true;
@@ -268,17 +274,39 @@ public class MainActivity extends AppCompatActivity {
         menuContainer.removeAllViews();
 
         int roleLabel;
-        if ("CHU_CUA_HANG".equals(role)) {
+
+        boolean isOwner = "CHU_CUA_HANG".equals(role);
+        boolean isSalesStaff = "NHAN_VIEN_BAN_HANG".equals(role);
+
+        navigationView.getMenu()
+                .findItem(R.id.navProducts)
+                .setVisible(isOwner);
+
+        navigationView.getMenu()
+                .findItem(R.id.navSales)
+                .setVisible(isSalesStaff);
+
+        if (isOwner) {
             roleLabel = R.string.home_owner;
-            addFeature(R.string.home_products, ProductListActivity.class);
-        } else if ("NHAN_VIEN_BAN_HANG".equals(role)) {
+
+            addFeature(
+                    R.string.home_products,
+                    ProductListActivity.class
+            );
+
+        } else if (isSalesStaff) {
             roleLabel = R.string.home_sales_staff;
+
+            addPendingFeature(R.string.home_sales);
+
         } else {
             roleLabel = R.string.home_delivery_staff;
         }
 
         TextView tvRole = findViewById(R.id.tvRole);
-        tvRole.setText(getString(R.string.home_role, getString(roleLabel)));
+        tvRole.setText(
+                getString(R.string.home_role, getString(roleLabel))
+        );
     }
 
     private void addFeature(@StringRes int titleRes, Class<?> activityClass) {
@@ -287,6 +315,22 @@ public class MainActivity extends AppCompatActivity {
         button.setOnClickListener(view ->
                 startActivity(new Intent(MainActivity.this, activityClass))
         );
+        menuContainer.addView(button);
+    }
+
+    private void addPendingFeature(@StringRes int titleRes) {
+        Button button = new Button(this);
+
+        button.setText(titleRes);
+
+        button.setOnClickListener(view ->
+                Toast.makeText(
+                        this,
+                        R.string.feature_pending,
+                        Toast.LENGTH_SHORT
+                ).show()
+        );
+
         menuContainer.addView(button);
     }
 
