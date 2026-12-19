@@ -10,6 +10,11 @@ import com.nhom404.bachhoa.admin.network.ApiClient;
 import com.nhom404.bachhoa.admin.ui.ContentStateView;
 import android.view.LayoutInflater;
 import android.util.Log;
+import android.widget.EditText;
+import android.view.inputmethod.EditorInfo;
+import android.widget.ImageView;
+import com.bumptech.glide.Glide;
+
 
 import java.text.NumberFormat;
 import java.util.Locale;
@@ -42,10 +47,38 @@ public class ProductListActivity extends AppCompatActivity {
                 R.id.productContainer
         );
 
-        loadProducts();
+        loadProducts(null);
+
+        EditText search = findViewById(
+                R.id.etSearchProduct
+        );
+//        Khi nhấn nút search trên phím
+        search.setOnEditorActionListener(
+                (view, actionId, event) -> {
+
+                    if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+
+                        String keyword = search
+                                .getText()
+                                .toString()
+                                .trim();
+
+                        loadProducts(
+                                keyword.isEmpty() ? null : keyword
+                        );
+
+                        return true;
+                    }
+
+                    return false;
+                }
+        );
     }
 
-    private void loadProducts() {
+    private void loadProducts(String keyword) {
+        if (productCall != null) {
+            productCall.cancel();
+        }
 
         // 1. Hiển thị trạng thái đang tải
         productContainer.setVisibility(View.GONE);
@@ -75,7 +108,7 @@ public class ProductListActivity extends AppCompatActivity {
                 if (!response.isSuccessful()) {
                     Log.e("ProductList", "HTTP status: " + response.code());
                     contentState.showError(
-                            () -> loadProducts()
+                            () -> loadProducts(keyword)
                     );
                     return;
                 }
@@ -86,7 +119,7 @@ public class ProductListActivity extends AppCompatActivity {
                 // 6. Danh sách rỗng
                 if (products == null) {
                     contentState.showError(
-                            () -> loadProducts()
+                            () -> loadProducts(keyword)
                     );
                     return;
                 }
@@ -120,7 +153,7 @@ public class ProductListActivity extends AppCompatActivity {
 
                 // 8. Không nhận được kết quả hợp lệ
                 contentState.showError(
-                        () -> loadProducts()
+                        () -> loadProducts(keyword)
                 );
             }
         });
@@ -140,6 +173,21 @@ public class ProductListActivity extends AppCompatActivity {
                     productContainer,
                     false
             );
+
+            ImageView image = item.findViewById(
+                    R.id.ivProductImage
+            );
+
+            Glide.with(this)
+                    .load(product.getImageUrl())
+                    .placeholder(android.R.drawable.ic_menu_gallery)
+                    .error(android.R.drawable.ic_menu_gallery)
+                    .centerCrop()
+                    .into(image);
+
+            // Giữ nguyên phần hiển thị tên, mã, giá và tồn kho
+            // đang có bên dưới.
+
 
             TextView name = item.findViewById(
                     R.id.tvProductName

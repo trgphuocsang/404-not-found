@@ -27,6 +27,9 @@ public class Product {
     @SerializedName("tinh_trang_ton")
     private String stockStatus;
 
+    @SerializedName("hinh_anh")
+    private String imageUrl;
+
     public int getId() {
         return id;
     }
@@ -57,5 +60,9 @@ public class Product {
 
     public String getStockStatus() {
         return stockStatus;
+    }
+
+    public String getImageUrl() {
+        return imageUrl;
     }
 }

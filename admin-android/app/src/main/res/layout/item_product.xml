@@ -8,6 +8,12 @@
     android:layout_marginBottom="12dp"
     android:background="?attr/colorSurfaceContainerLow">
 
+    <ImageView
+        android:id="@+id/ivProductImage"
+        android:layout_width="match_parent"
+        android:layout_height="160dp"
+        android:scaleType="centerCrop"
+        android:contentDescription="@string/product_image_description" />
     <TextView
         android:id="@+id/tvProductName"
         android:layout_width="match_parent"
