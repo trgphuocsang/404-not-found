@@ -7,14 +7,12 @@ import android.view.View;
 import android.widget.LinearLayout;
 import com.nhom404.bachhoa.admin.model.Product;
 import com.nhom404.bachhoa.admin.network.ApiClient;
-import com.nhom404.bachhoa.admin.ui.ContentStateView;
 import android.view.LayoutInflater;
 import android.util.Log;
 import android.widget.EditText;
 import android.view.inputmethod.EditorInfo;
 import android.widget.ImageView;
 import com.bumptech.glide.Glide;
-
 
 import java.text.NumberFormat;
 import java.util.Locale;
@@ -25,19 +23,17 @@ import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
 
-import androidx.appcompat.app.AppCompatActivity;
-
-public class ProductListActivity extends AppCompatActivity {
+public class ProductListActivity extends NavigationActivity {
     private ContentStateView contentState;
     private LinearLayout productContainer;
     private Call<List<Product>> productCall;
     @Override
+    protected int getTabId() { return R.id.navProducts; }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_product_list);
-
-        TextView btnBack = findViewById(R.id.btnBack);
-        btnBack.setOnClickListener(view -> finish());
+        setPageContent(R.layout.activity_product_list);
 
         contentState = new ContentStateView(
                 findViewById(R.id.stateContainer)
@@ -151,7 +147,6 @@ public class ProductListActivity extends AppCompatActivity {
                     return;
                 }
 
-                // 8. Không nhận được kết quả hợp lệ
                 contentState.showError(
                         () -> loadProducts(keyword)
                 );
@@ -184,10 +179,6 @@ public class ProductListActivity extends AppCompatActivity {
                     .error(android.R.drawable.ic_menu_gallery)
                     .centerCrop()
                     .into(image);
-
-            // Giữ nguyên phần hiển thị tên, mã, giá và tồn kho
-            // đang có bên dưới.
-
 
             TextView name = item.findViewById(
                     R.id.tvProductName
@@ -229,7 +220,6 @@ public class ProductListActivity extends AppCompatActivity {
         }
     }
 
-//    Hàm định dạng lại giá
     private String formatPrice(String rawPrice) {
 
         if (rawPrice == null) {

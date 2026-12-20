@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:fillViewport="true"
@@ -11,17 +10,6 @@
         android:layout_height="match_parent"
         android:orientation="vertical"
         android:padding="20dp">
-        <TextView
-            android:id="@+id/btnBack"
-            android:layout_width="wrap_content"
-            android:layout_height="48dp"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center_vertical"
-            android:text="‹  Quay lại"
-            android:textColor="?attr/colorPrimary"
-            android:textSize="16sp" />
-
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -54,9 +42,7 @@
             android:paddingEnd="16dp"
             android:singleLine="true"
             android:textSize="14sp" />
-        <!--        Trạng thái loading  -->
         <include layout="@layout/view_content_state" />
-        <!--                            -->
         <LinearLayout
             android:id="@+id/productContainer"
             android:layout_width="match_parent"

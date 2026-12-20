@@ -9,12 +9,12 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.activity.EdgeToEdge;
+
 import androidx.appcompat.app.AlertDialog;
-import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
+
+
+
+
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -24,7 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.OnOrderActionListener {
+public class OrdersActivity extends NavigationActivity implements OrdersAdapter.OnOrderActionListener {
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final List<DeliveryOrder> orderItems = new ArrayList<>();
@@ -44,19 +44,12 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
     private boolean simulateNetworkErrorOnce = false;
 
     @Override
+    protected int getTabId() { return R.id.navOrders; }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        EdgeToEdge.enable(this);
-        setContentView(R.layout.activity_orders);
-
-        ViewCompat.setOnApplyWindowInsetsListener(
-                findViewById(R.id.ordersRoot),
-                (view, insets) -> {
-                    Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-                    view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-                    return insets;
-                }
-        );
+        setPageContent(R.layout.activity_orders);
 
         layoutLoading = findViewById(R.id.layoutLoading);
         layoutErrorOrEmpty = findViewById(R.id.layoutErrorOrEmpty);

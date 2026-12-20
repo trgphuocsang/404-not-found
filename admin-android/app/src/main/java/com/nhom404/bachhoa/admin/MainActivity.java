@@ -3,19 +3,7 @@ package com.nhom404.bachhoa.admin;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
-import android.widget.Button;
-import android.widget.ImageButton;
-import android.widget.LinearLayout;
-import android.widget.ProgressBar;
 import android.widget.TextView;
-import android.widget.Toast;
-
-import androidx.activity.EdgeToEdge;
-import androidx.annotation.StringRes;
-import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 
 import com.google.gson.JsonObject;
 import com.nhom404.bachhoa.admin.network.ApiClient;
@@ -25,118 +13,35 @@ import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
 
-//Blur
-import android.graphics.RenderEffect;
-import android.graphics.Shader;
-import android.os.Build;
-
-import androidx.core.view.GravityCompat;
-import androidx.drawerlayout.widget.DrawerLayout;
-import com.google.android.material.navigation.NavigationView;
-
-public class MainActivity extends AppCompatActivity {
-
+public class MainActivity extends NavigationActivity {
     private SessionManager sessionManager;
-    private ProgressBar progressSession;
-    private TextView tvSessionStatus;
-    private Button btnRetrySession;
-    private LinearLayout menuContainer;
-    private DrawerLayout drawerLayout;
-    private NavigationView navigationView;
-
     private Call<JsonObject> sessionCall;
 
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+    protected int getTabId() { return R.id.navHome; }
 
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
         sessionManager = new SessionManager(this);
-
         if (!sessionManager.hasSession()) {
             openLogin();
             return;
         }
-
-        EdgeToEdge.enable(this);
-        setContentView(R.layout.activity_main);
-
-//        mở menu
-        drawerLayout = findViewById(R.id.main);
-        navigationView = findViewById(R.id.navigationView);
-
-        findViewById(R.id.btnOpenDrawer).setOnClickListener(view ->
-                drawerLayout.openDrawer(GravityCompat.START)
-        );
-
-//      Gắn sk cho sidebar
-        navigationView.setNavigationItemSelectedListener(item -> {
-            int id = item.getItemId();
-
-            drawerLayout.closeDrawer(GravityCompat.START);
-
-            if (id == R.id.navHome) {
-                // Đang ở trang chính, đóng sidebar là đủ.
-            } else if (id == R.id.navProducts) {
-                startActivity(new Intent(
-                        MainActivity.this,
-                        ProductListActivity.class
-                ));
-            } else if (id == R.id.navSales) {
-                startActivity(new Intent(MainActivity.this, PosActivity.class));
-            }
-
-            return true;
-        });
-
-//      Xử lý giao diện, tránh bị tràn
-        View content = findViewById(R.id.mainContent);
-
-        int left = content.getPaddingLeft();
-        int top = content.getPaddingTop();
-        int right = content.getPaddingRight();
-        int bottom = content.getPaddingBottom();
-
-        ViewCompat.setOnApplyWindowInsetsListener(content, (view, insets) -> {
-            Insets bars = insets.getInsets(
-                    WindowInsetsCompat.Type.statusBars()
-                            | WindowInsetsCompat.Type.displayCutout()
-            );
-
-            view.setPadding(
-                    left,
-                    top + bars.top,
-                    right,
-                    bottom
-            );
-
-            return insets;
-        });
-
-        ViewCompat.requestApplyInsets(content);
-
-        progressSession = findViewById(R.id.progressSession);
-        tvSessionStatus = findViewById(R.id.tvSessionStatus);
-        btnRetrySession = findViewById(R.id.btnRetrySession);
-        menuContainer = findViewById(R.id.menuContainer);
-
-        btnRetrySession.setOnClickListener(view -> checkSession());
-//  Thực hiện chức năng btnLogout
-        View header = navigationView.getHeaderView(0); //Khai báo
-        ImageButton btnLogout = header.findViewById(R.id.btnLogout);
-
-        btnLogout.setOnClickListener(view -> {
-            sessionManager.clearSession();
-            openLogin();
-        });
+        setPageContent(R.layout.activity_home);
+        String role = sessionManager.getRole();
+        int label = "CHU_CUA_HANG".equals(role) ? R.string.home_owner
+                : "NHAN_VIEN_BAN_HANG".equals(role) ? R.string.home_sales_staff
+                : R.string.home_delivery_staff;
+        ((TextView) findViewById(R.id.tvHomeRole)).setText(getString(R.string.home_role, getString(label)));
+        findViewById(R.id.btnHomeLogout).setOnClickListener(v -> logout());
+        findViewById(R.id.btnRetrySession).setOnClickListener(v -> checkSession());
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-
-        if (isFinishing()) {
-            return;
-        }
+        if (isFinishing()) return;
         if (!sessionManager.hasSession()) {
             openLogin();
             return;
@@ -144,221 +49,81 @@ public class MainActivity extends AppCompatActivity {
         checkSession();
     }
 
-    private void checkSession() {
-        if (sessionCall != null) {
-            sessionCall.cancel();
-        }
-
-        menuContainer.setVisibility(View.GONE);
-        progressSession.setVisibility(View.VISIBLE);
-        btnRetrySession.setVisibility(View.GONE);
-        tvSessionStatus.setText(R.string.session_checking);
-
-        String requestToken = sessionManager.getAccessToken();
+    void checkSession() {
+        if (sessionCall != null) sessionCall.cancel();
+        setSessionMessage(getString(R.string.session_checking), false);
+        String token = sessionManager.getAccessToken();
         sessionCall = ApiClient.getApiService(this).getCurrentUser();
         sessionCall.enqueue(new Callback<JsonObject>() {
             @Override
-            public void onResponse(
-                    Call<JsonObject> call,
-                    Response<JsonObject> response
-            ) {
-                if (shouldIgnore(call, requestToken)) {
-                    return;
-                }
-
-                progressSession.setVisibility(View.GONE);
+            public void onResponse(Call<JsonObject> call, Response<JsonObject> response) {
+                if (shouldIgnore(call, token)) return;
                 if (response.code() == 401) {
-                    return;
-                }
-                if (!response.isSuccessful()) {
-                    tvSessionStatus.setText(getString(
-                            R.string.session_http_error,
-                            response.code()
-                    ));
-                    btnRetrySession.setVisibility(View.VISIBLE);
-                    return;
-                }
-
-                JsonObject body = response.body();
-                String role = readString(body, "vai_tro");
-                String status = readString(body, "trang_thai");
-                if (!isAdminRole(role) || !"HOAT_DONG".equals(status)) {
                     sessionManager.clearSession();
-                    Toast.makeText(
-                            MainActivity.this,
-                            R.string.login_admin_only,
-                            Toast.LENGTH_LONG
-                    ).show();
                     openLogin();
                     return;
                 }
-
-                sessionManager.saveSession(requestToken, role);
-                updateDrawerHeader(body, role);
-                setupRoleMenu(role);
-                tvSessionStatus.setText(R.string.session_valid);
-                menuContainer.setVisibility(View.VISIBLE);
+                if (!response.isSuccessful()) {
+                    setSessionMessage(getString(R.string.session_http_error, response.code()), true);
+                    return;
+                }
+                JsonObject body = response.body();
+                String role = readString(body, "vai_tro");
+                if (!isAdminRole(role) || !"HOAT_DONG".equals(readString(body, "trang_thai"))) {
+                    logout();
+                    return;
+                }
+                sessionManager.saveSession(token, role);
+                setSessionMessage("", false);
+                updateNavigationRole();
             }
 
             @Override
-            public void onFailure(
-                    Call<JsonObject> call,
-                    Throwable throwable
-            ) {
-                if (shouldIgnore(call, requestToken)) {
-                    return;
+            public void onFailure(Call<JsonObject> call, Throwable throwable) {
+                if (!shouldIgnore(call, token)) {
+                    setSessionMessage(getString(R.string.session_network_error), true);
                 }
-                progressSession.setVisibility(View.GONE);
-                tvSessionStatus.setText(R.string.session_network_error);
-                btnRetrySession.setVisibility(View.VISIBLE);
             }
         });
-
-//        Blur background cho sidebar
-        View pageContent = drawerLayout.getChildAt(0);
-        drawerLayout.addDrawerListener(
-                new DrawerLayout.SimpleDrawerListener() {
-                    @Override
-                    public void onDrawerSlide(View drawerView, float slideOffset) {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            float radius = 15f * slideOffset;
-
-                            pageContent.setRenderEffect(
-                                    RenderEffect.createBlurEffect(
-                                            radius,
-                                            radius,
-                                            Shader.TileMode.CLAMP
-                                    )
-                            );
-                        }
-                    }
-
-                    @Override
-                    public void onDrawerClosed(View drawerView) {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            pageContent.setRenderEffect(null);
-                        }
-                    }
-                }
-        );
     }
 
-    private boolean shouldIgnore(Call<JsonObject> call, String requestToken) {
-        return call.isCanceled()
-                || isFinishing()
-                || isDestroyed()
-                || requestToken == null
-                || !requestToken.equals(sessionManager.getAccessToken());
+    private void setSessionMessage(String message, boolean retry) {
+        TextView status = findViewById(R.id.tvHomeSession);
+        if (status == null) return;
+        status.setText(message);
+        findViewById(R.id.btnRetrySession).setVisibility(retry ? View.VISIBLE : View.GONE);
+    }
+
+    private boolean shouldIgnore(Call<JsonObject> call, String token) {
+        return call.isCanceled() || isFinishing() || isDestroyed()
+                || token == null || !token.equals(sessionManager.getAccessToken());
     }
 
     private String readString(JsonObject body, String key) {
-        if (body == null
-                || !body.has(key)
-                || !body.get(key).isJsonPrimitive()) {
-            return null;
-        }
-        return body.get(key).getAsString();
+        return body != null && body.has(key) && body.get(key).isJsonPrimitive()
+                ? body.get(key).getAsString() : null;
     }
 
     private boolean isAdminRole(String role) {
-        return "CHU_CUA_HANG".equals(role)
-                || "NHAN_VIEN_BAN_HANG".equals(role)
+        return "CHU_CUA_HANG".equals(role) || "NHAN_VIEN_BAN_HANG".equals(role)
                 || "NHAN_VIEN_GIAO_HANG".equals(role);
     }
 
-    private void setupRoleMenu(String role) {
-        menuContainer.removeAllViews();
-
-        int roleLabel;
-
-        boolean isOwner = "CHU_CUA_HANG".equals(role);
-        boolean isSalesStaff = "NHAN_VIEN_BAN_HANG".equals(role);
-
-        navigationView.getMenu()
-                .findItem(R.id.navProducts)
-                .setVisible(isOwner);
-
-        navigationView.getMenu()
-                .findItem(R.id.navSales)
-                .setVisible(isSalesStaff);
-
-        if (isOwner) {
-            roleLabel = R.string.home_owner;
-
-            addFeature(
-                    R.string.home_products,
-                    ProductListActivity.class
-            );
-            addFeature(R.string.home_sales, PosActivity.class);
-            addFeature(R.string.home_orders, OrdersActivity.class);
-
-        } else if (isSalesStaff) {
-            roleLabel = R.string.home_sales_staff;
-
-            addFeature(R.string.home_sales, PosActivity.class);
-            addFeature(R.string.home_orders, OrdersActivity.class);
-
-        } else {
-            roleLabel = R.string.home_delivery_staff;
-            addFeature(R.string.home_orders, OrdersActivity.class);
-        }
-
-        TextView tvRole = findViewById(R.id.tvRole);
-        tvRole.setText(
-                getString(R.string.home_role, getString(roleLabel))
-        );
-    }
-
-    private void addFeature(@StringRes int titleRes, Class<?> activityClass) {
-        Button button = new Button(this);
-        button.setText(titleRes);
-        button.setOnClickListener(view ->
-                startActivity(new Intent(MainActivity.this, activityClass))
-        );
-        menuContainer.addView(button);
-    }
-
-    private void addPendingFeature(@StringRes int titleRes) {
-        Button button = new Button(this);
-
-        button.setText(titleRes);
-
-        button.setOnClickListener(view ->
-                Toast.makeText(
-                        this,
-                        R.string.feature_pending,
-                        Toast.LENGTH_SHORT
-                ).show()
-        );
-
-        menuContainer.addView(button);
-    }
-
-    private void updateDrawerHeader(JsonObject body, String role) {
-        View header = navigationView.getHeaderView(0);
-
-        TextView tvDrawerUser = header.findViewById(R.id.tvDrawerUser);
-        TextView tvDrawerRole = header.findViewById(R.id.tvDrawerRole);
-
-        tvDrawerUser.setText(readString(body, "ho_ten"));
-        tvDrawerRole.setText(role);
+    void logout() {
+        sessionManager.clearSession();
+        openLogin();
     }
 
     private void openLogin() {
         Intent intent = new Intent(this, LoginActivity.class);
-        intent.addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK
-                        | Intent.FLAG_ACTIVITY_CLEAR_TASK
-        );
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         startActivity(intent);
         finish();
     }
 
     @Override
     protected void onDestroy() {
-        if (sessionCall != null) {
-            sessionCall.cancel();
-        }
+        if (sessionCall != null) sessionCall.cancel();
         super.onDestroy();
     }
 }
