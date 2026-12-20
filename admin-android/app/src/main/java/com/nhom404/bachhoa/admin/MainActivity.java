@@ -82,11 +82,7 @@ public class MainActivity extends AppCompatActivity {
                         ProductListActivity.class
                 ));
             } else if (id == R.id.navSales) {
-                Toast.makeText(
-                        this,
-                        R.string.feature_pending,
-                        Toast.LENGTH_SHORT
-                ).show();
+                startActivity(new Intent(MainActivity.this, PosActivity.class));
             }
 
             return true;
@@ -293,14 +289,18 @@ public class MainActivity extends AppCompatActivity {
                     R.string.home_products,
                     ProductListActivity.class
             );
+            addFeature(R.string.home_sales, PosActivity.class);
+            addFeature(R.string.home_orders, OrdersActivity.class);
 
         } else if (isSalesStaff) {
             roleLabel = R.string.home_sales_staff;
 
-            addPendingFeature(R.string.home_sales);
+            addFeature(R.string.home_sales, PosActivity.class);
+            addFeature(R.string.home_orders, OrdersActivity.class);
 
         } else {
             roleLabel = R.string.home_delivery_staff;
+            addFeature(R.string.home_orders, OrdersActivity.class);
         }
 
         TextView tvRole = findViewById(R.id.tvRole);
