@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| **API đang chạy** | https://four04-not-found-4m1b.onrender.com (kiểm tra: [`/health`](https://four04-not-found-4m1b.onrender.com/health)) |
+| **API đang chạy** | https://four04-not-found-4m1b.onrender.com (kiểm tra: [`/health`](https://four04-not-found-4m1b.onrender.com/health), [`/danh-muc`](https://four04-not-found-4m1b.onrender.com/danh-muc), [`/san-pham`](https://four04-not-found-4m1b.onrender.com/san-pham), [`/khuyen-mai`](https://four04-not-found-4m1b.onrender.com/khuyen-mai)) |
 | **Phân tích & Thiết kế** | [docs/phan-tich-thiet-ke.md](docs/phan-tich-thiet-ke.md) |
 | **Cơ sở dữ liệu** | [database/README.md](database/README.md) (`13 bảng` · `FEFO`) |
 
