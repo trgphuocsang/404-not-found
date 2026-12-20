@@ -15,6 +15,7 @@ const banTaiQuayRoutes = require("./routes/ban-tai-quay");
 const donHangRoutes = require("./routes/don-hang");
 const kiemKeRoutes = require("./routes/kiem-ke");
 const baoCaoLaiGopRoutes = require("./routes/bao-cao-lai-gop");
+const uploadRoutes = require("./routes/upload");
 
 app.use("/health", healthRoutes);
 app.use("/auth", authRoutes);
@@ -24,6 +25,7 @@ app.use("/ban-tai-quay", banTaiQuayRoutes);
 app.use("/don-hang", donHangRoutes);
 app.use("/kiem-ke", kiemKeRoutes);
 app.use("/bao-cao", baoCaoLaiGopRoutes);
+app.use("/upload", uploadRoutes);
 app.use("/danh-muc", require("./routes/danh-muc"));
 app.use("/san-pham", require("./routes/san-pham"));
 app.use("/nha-cung-cap", require("./routes/nha-cung-cap"));
