@@ -281,14 +281,14 @@ router.patch("/:id/trang-thai", xacThuc, async (req, res, next) => {
 
         const capNhatRes = await client.query(
             `UPDATE don_hang
-             SET trang_thai = $1,
+             SET trang_thai = $1::text,
                  nhan_vien_giao_id = $2,
                  trang_thai_thanh_toan = CASE
-                     WHEN $1 = 'HOAN_THANH' THEN 'DA_THANH_TOAN'
+                     WHEN $1::text = 'HOAN_THANH' THEN 'DA_THANH_TOAN'
                      ELSE trang_thai_thanh_toan
                  END,
                  ngay_giao_thanh_cong = CASE
-                     WHEN $1 = 'HOAN_THANH' THEN CURRENT_TIMESTAMP
+                     WHEN $1::text = 'HOAN_THANH' THEN CURRENT_TIMESTAMP
                      ELSE ngay_giao_thanh_cong
                  END,
                  ghi_chu = COALESCE($3, ghi_chu),
