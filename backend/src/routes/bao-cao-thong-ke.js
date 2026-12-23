@@ -2,26 +2,12 @@ const express = require("express");
 const pool = require("../db");
 const { httpError } = require("../middleware/errorHandler");
 const { xacThuc, phanQuyen } = require("../middleware/auth");
+const { docKhoangThoiGian } = require("../utils/dateRange");
 
 const router = express.Router();
 
 const NGUYEN_NHAN_HUY_HOP_LE = new Set(["HET_HAN", "HU_HONG", "KHAC"]);
 const QUYEN_BAO_CAO = phanQuyen("CHU_CUA_HANG", "NHAN_VIEN_BAN_HANG");
-
-function docKhoangThoiGian(tuRaw, denRaw, soNgayMacDinh = 30) {
-    const den = denRaw ? new Date(`${String(denRaw).trim()}T23:59:59.999Z`) : new Date();
-    const tu = tuRaw
-        ? new Date(`${String(tuRaw).trim()}T00:00:00.000Z`)
-        : new Date(den.getTime() - soNgayMacDinh * 86400000);
-
-    if (Number.isNaN(tu.getTime()) || Number.isNaN(den.getTime())) {
-        throw httpError(400, "Định dạng ngày tu/den không hợp lệ (dùng YYYY-MM-DD)");
-    }
-    if (tu > den) {
-        throw httpError(400, "Ngày bắt đầu (tu) phải nhỏ hơn hoặc bằng ngày kết thúc (den)");
-    }
-    return { tu: tu.toISOString(), den: den.toISOString() };
-}
 
 function docSoNguyenKhongAm(val, macDinh, nhan, toiDa = 1000) {
     if (val === undefined) return macDinh;
@@ -35,7 +21,7 @@ function docSoNguyenKhongAm(val, macDinh, nhan, toiDa = 1000) {
 // ---------- BÁO CÁO DOANH THU: GET /bao-cao-thong-ke/doanh-thu?tu=YYYY-MM-DD&den=YYYY-MM-DD ----------
 router.get("/doanh-thu", xacThuc, QUYEN_BAO_CAO, async (req, res, next) => {
     try {
-        const { tu, den } = docKhoangThoiGian(req.query.tu, req.query.den);
+        const { tu, den } = docKhoangThoiGian(req.query);
 
         const [tongQuanRes, theoNgayRes, theoLoaiRes] = await Promise.all([
             pool.query(
@@ -139,7 +125,7 @@ router.get("/hang-ton-lau", xacThuc, QUYEN_BAO_CAO, async (req, res, next) => {
 // ---------- BÁO CÁO HÀNG HỦY: GET /bao-cao-thong-ke/hang-huy?tu=&den=&nguyenNhan= ----------
 router.get("/hang-huy", xacThuc, QUYEN_BAO_CAO, async (req, res, next) => {
     try {
-        const { tu, den } = docKhoangThoiGian(req.query.tu, req.query.den, 60);
+        const { tu, den } = docKhoangThoiGian(req.query, 60);
         const nguyenNhan = req.query.nguyenNhan ? String(req.query.nguyenNhan).trim() : null;
 
         if (nguyenNhan && !NGUYEN_NHAN_HUY_HOP_LE.has(nguyenNhan)) {
@@ -201,12 +187,22 @@ router.get("/hang-huy", xacThuc, QUYEN_BAO_CAO, async (req, res, next) => {
     }
 });
 
-// ---------- TỔNG QUAN THỐNG KÊ: GET /bao-cao-thong-ke/tong-quan?tu=&den= ----------
+// ---------- TỔNG QUAN THỐNG KÊ: GET /bao-cao-thong-ke/tong-quan?tu=&den= (hoặc tuNgay=&denNgay=) ----------
 router.get("/tong-quan", xacThuc, QUYEN_BAO_CAO, async (req, res, next) => {
     try {
-        const { tu, den } = docKhoangThoiGian(req.query.tu, req.query.den);
+        const { tu, den } = docKhoangThoiGian(req.query);
 
-        const [doanhThuRes, tonKhoRes, huyHangRes, topSanPhamRes] = await Promise.all([
+        const [
+            doanhThuRes,
+            tonKhoRes,
+            huyHangRes,
+            topSanPhamRes,
+            theoNgayRes,
+            canHanRes,
+            khuyenMaiRes,
+            laiGopDanhMucRes,
+            tonLauRes
+        ] = await Promise.all([
             pool.query(
                 `SELECT COUNT(*)::int AS so_don_hoan_thanh,
                         COALESCE(SUM(tong_thanh_toan), 0)::numeric(14,2) AS tong_doanh_thu
@@ -224,6 +220,7 @@ router.get("/tong-quan", xacThuc, QUYEN_BAO_CAO, async (req, res, next) => {
             ),
             pool.query(
                 `SELECT COUNT(*)::int AS so_luot_huy,
+                        COALESCE(SUM(so_luong_huy), 0)::int AS so_san_pham_huy,
                         COALESCE(SUM(tong_gia_tri_huy), 0)::numeric(14,2) AS tong_gia_tri_huy
                  FROM huy_hang
                  WHERE ngay_huy >= $1 AND ngay_huy <= $2`,
@@ -242,15 +239,88 @@ router.get("/tong-quan", xacThuc, QUYEN_BAO_CAO, async (req, res, next) => {
                  ORDER BY tong_so_luong_ban DESC, tong_doanh_thu DESC
                  LIMIT 5`,
                 [tu, den]
+            ),
+            pool.query(
+                `SELECT TO_CHAR(ngay_dat AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD') AS ngay,
+                        COUNT(*)::int AS so_don,
+                        COALESCE(SUM(tong_thanh_toan), 0)::numeric(14,2) AS doanh_thu
+                 FROM don_hang
+                 WHERE trang_thai = 'HOAN_THANH'
+                   AND ngay_dat >= $1 AND ngay_dat <= $2
+                 GROUP BY 1
+                 ORDER BY 1 ASC`,
+                [tu, den]
+            ),
+            pool.query(
+                `SELECT COUNT(*)::int AS hang_can_han
+                 FROM lo_hang
+                 WHERE so_luong_con > 0
+                   AND trang_thai IN ('CON_HANG', 'HET_HAN')
+                   AND han_su_dung <= CURRENT_DATE + INTERVAL '7 days'`
+            ),
+            pool.query(
+                `SELECT COUNT(*)::int AS khuyen_mai_dang_chay
+                 FROM khuyen_mai
+                 WHERE trang_thai = 'DANG_AP_DUNG'
+                   AND ngay_bat_dau <= CURRENT_TIMESTAMP
+                   AND ngay_ket_thuc >= CURRENT_TIMESTAMP
+                   AND (so_luong_gioi_han IS NULL OR so_luong_da_dung < so_luong_gioi_han)`
+            ),
+            pool.query(
+                `WITH gia_von_ctd AS (
+                     SELECT chi_tiet_don_id,
+                            COALESCE(SUM(thanh_tien_gia_von), 0) AS gia_von
+                     FROM chi_tiet_don_lo
+                     GROUP BY chi_tiet_don_id
+                 )
+                 SELECT dm.id AS danh_muc_id,
+                        dm.ten_danh_muc,
+                        COALESCE(SUM(ctd.thanh_tien), 0)::numeric(14,2) AS doanh_thu,
+                        COALESCE(SUM(gv.gia_von), 0)::numeric(14,2) AS gia_von,
+                        COALESCE(SUM(ctd.thanh_tien) - SUM(gv.gia_von), 0)::numeric(14,2) AS lai_gop
+                 FROM chi_tiet_don ctd
+                 JOIN don_hang dh ON dh.id = ctd.don_hang_id
+                 JOIN san_pham sp ON sp.id = ctd.san_pham_id
+                 JOIN danh_muc dm ON dm.id = sp.danh_muc_id
+                 LEFT JOIN gia_von_ctd gv ON gv.chi_tiet_don_id = ctd.id
+                 WHERE dh.trang_thai = 'HOAN_THANH'
+                   AND dh.ngay_dat >= $1 AND dh.ngay_dat <= $2
+                 GROUP BY dm.id, dm.ten_danh_muc
+                 ORDER BY lai_gop DESC, dm.id ASC`,
+                [tu, den]
+            ),
+            pool.query(
+                `SELECT lh.id AS lo_hang_id,
+                        lh.ma_lo,
+                        sp.ten_san_pham,
+                        ('Lô ' || lh.ma_lo || ' • Tồn ' || lh.so_luong_con || ' ' || sp.don_vi_tinh) AS mo_ta,
+                        GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - lh.ngay_nhap)) / 86400))::int AS so_ngay_ton
+                 FROM lo_hang lh
+                 JOIN san_pham sp ON sp.id = lh.san_pham_id
+                 WHERE lh.trang_thai = 'CON_HANG'
+                   AND lh.so_luong_con > 0
+                 ORDER BY lh.ngay_nhap ASC, lh.han_su_dung ASC
+                 LIMIT 10`
             )
         ]);
 
+        const huyRow = huyHangRes.rows[0];
         res.status(200).json({
             tu,
             den,
-            doanh_thu: doanhThuRes.rows[0],
+            doanh_thu: {
+                ...doanhThuRes.rows[0],
+                hang_can_han: canHanRes.rows[0].hang_can_han,
+                khuyen_mai_dang_chay: khuyenMaiRes.rows[0].khuyen_mai_dang_chay,
+                so_lo_huy: huyRow.so_luot_huy,
+                so_san_pham_huy: huyRow.so_san_pham_huy,
+                gia_tri_huy: huyRow.tong_gia_tri_huy,
+                theo_ngay: theoNgayRes.rows,
+                lai_gop_theo_danh_muc: laiGopDanhMucRes.rows,
+                hang_ton_lau_nhat: tonLauRes.rows
+            },
             ton_kho: tonKhoRes.rows[0],
-            huy_hang: huyHangRes.rows[0],
+            huy_hang: huyRow,
             top_san_pham_ban_chay: topSanPhamRes.rows
         });
     } catch (err) {
