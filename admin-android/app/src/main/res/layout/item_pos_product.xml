@@ -18,12 +18,12 @@
 
         <ImageView
             android:id="@+id/imgProduct"
-            android:layout_width="56dp"
-            android:layout_height="56dp"
+            android:layout_width="76dp"
+            android:layout_height="76dp"
             android:background="#F5F2F8"
             android:contentDescription="@null"
-            android:padding="8dp"
-            android:scaleType="centerInside"
+            android:padding="2dp"
+            android:scaleType="fitCenter"
             android:src="@android:drawable/ic_menu_gallery" />
 
         <LinearLayout
