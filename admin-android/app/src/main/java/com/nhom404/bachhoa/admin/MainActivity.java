@@ -1,6 +1,9 @@
 package com.nhom404.bachhoa.admin;
 
 import android.content.Intent;
+import android.graphics.RenderEffect;
+import android.graphics.Shader;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
@@ -14,9 +17,12 @@ import androidx.activity.EdgeToEdge;
 import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
+import androidx.core.view.GravityCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.drawerlayout.widget.DrawerLayout;
 
+import com.google.android.material.navigation.NavigationView;
 import com.google.gson.JsonObject;
 import com.nhom404.bachhoa.admin.network.ApiClient;
 import com.nhom404.bachhoa.admin.session.SessionManager;
@@ -24,15 +30,6 @@ import com.nhom404.bachhoa.admin.session.SessionManager;
 import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
-
-//Blur
-import android.graphics.RenderEffect;
-import android.graphics.Shader;
-import android.os.Build;
-
-import androidx.core.view.GravityCompat;
-import androidx.drawerlayout.widget.DrawerLayout;
-import com.google.android.material.navigation.NavigationView;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -60,7 +57,7 @@ public class MainActivity extends AppCompatActivity {
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_main);
 
-//        mở menu
+        // Mở menu
         drawerLayout = findViewById(R.id.main);
         navigationView = findViewById(R.id.navigationView);
 
@@ -68,7 +65,7 @@ public class MainActivity extends AppCompatActivity {
                 drawerLayout.openDrawer(GravityCompat.START)
         );
 
-//      Gắn sk cho sidebar
+        // Gắn sự kiện cho sidebar
         navigationView.setNavigationItemSelectedListener(item -> {
             int id = item.getItemId();
 
@@ -82,17 +79,16 @@ public class MainActivity extends AppCompatActivity {
                         ProductListActivity.class
                 ));
             } else if (id == R.id.navSales) {
-                Toast.makeText(
-                        this,
-                        R.string.feature_pending,
-                        Toast.LENGTH_SHORT
-                ).show();
+                startActivity(new Intent(
+                        MainActivity.this,
+                        PosActivity.class
+                ));
             }
 
             return true;
         });
 
-//      Xử lý giao diện, tránh bị tràn
+        // Xử lý giao diện, tránh bị tràn
         View content = findViewById(R.id.mainContent);
 
         int left = content.getPaddingLeft();
@@ -124,14 +120,43 @@ public class MainActivity extends AppCompatActivity {
         menuContainer = findViewById(R.id.menuContainer);
 
         btnRetrySession.setOnClickListener(view -> checkSession());
-//  Thực hiện chức năng btnLogout
-        View header = navigationView.getHeaderView(0); //Khai báo
+
+        // Thực hiện chức năng btnLogout
+        View header = navigationView.getHeaderView(0);
         ImageButton btnLogout = header.findViewById(R.id.btnLogout);
 
         btnLogout.setOnClickListener(view -> {
             sessionManager.clearSession();
             openLogin();
         });
+
+        // Blur background cho sidebar
+        View pageContent = drawerLayout.getChildAt(0);
+        drawerLayout.addDrawerListener(
+                new DrawerLayout.SimpleDrawerListener() {
+                    @Override
+                    public void onDrawerSlide(View drawerView, float slideOffset) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            float radius = 15f * slideOffset;
+
+                            pageContent.setRenderEffect(
+                                    RenderEffect.createBlurEffect(
+                                            radius,
+                                            radius,
+                                            Shader.TileMode.CLAMP
+                                    )
+                            );
+                        }
+                    }
+
+                    @Override
+                    public void onDrawerClosed(View drawerView) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            pageContent.setRenderEffect(null);
+                        }
+                    }
+                }
+        );
     }
 
     @Override
@@ -158,6 +183,7 @@ public class MainActivity extends AppCompatActivity {
         btnRetrySession.setVisibility(View.GONE);
         tvSessionStatus.setText(R.string.session_checking);
 
+        // Ghi nhớ token để bỏ qua phản hồi thuộc phiên cũ
         String requestToken = sessionManager.getAccessToken();
         sessionCall = ApiClient.getApiService(this).getCurrentUser();
         sessionCall.enqueue(new Callback<JsonObject>() {
@@ -171,7 +197,9 @@ public class MainActivity extends AppCompatActivity {
                 }
 
                 progressSession.setVisibility(View.GONE);
+
                 if (response.code() == 401) {
+                    // AuthInterceptor đảm nhiệm xóa phiên và điều hướng
                     return;
                 }
                 if (!response.isSuccessful()) {
@@ -184,6 +212,8 @@ public class MainActivity extends AppCompatActivity {
                 }
 
                 JsonObject body = response.body();
+
+                // /auth/toi trả vai_tro và trang_thai dạng snake_case
                 String role = readString(body, "vai_tro");
                 String status = readString(body, "trang_thai");
                 if (!isAdminRole(role) || !"HOAT_DONG".equals(status)) {
@@ -212,39 +242,12 @@ public class MainActivity extends AppCompatActivity {
                 if (shouldIgnore(call, requestToken)) {
                     return;
                 }
+
                 progressSession.setVisibility(View.GONE);
                 tvSessionStatus.setText(R.string.session_network_error);
                 btnRetrySession.setVisibility(View.VISIBLE);
             }
         });
-
-//        Blur background cho sidebar
-        View pageContent = drawerLayout.getChildAt(0);
-        drawerLayout.addDrawerListener(
-                new DrawerLayout.SimpleDrawerListener() {
-                    @Override
-                    public void onDrawerSlide(View drawerView, float slideOffset) {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            float radius = 15f * slideOffset;
-
-                            pageContent.setRenderEffect(
-                                    RenderEffect.createBlurEffect(
-                                            radius,
-                                            radius,
-                                            Shader.TileMode.CLAMP
-                                    )
-                            );
-                        }
-                    }
-
-                    @Override
-                    public void onDrawerClosed(View drawerView) {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            pageContent.setRenderEffect(null);
-                        }
-                    }
-                }
-        );
     }
 
     private boolean shouldIgnore(Call<JsonObject> call, String requestToken) {
@@ -278,29 +281,41 @@ public class MainActivity extends AppCompatActivity {
         boolean isOwner = "CHU_CUA_HANG".equals(role);
         boolean isSalesStaff = "NHAN_VIEN_BAN_HANG".equals(role);
 
-        navigationView.getMenu()
-                .findItem(R.id.navProducts)
-                .setVisible(isOwner);
-
-        navigationView.getMenu()
-                .findItem(R.id.navSales)
-                .setVisible(isSalesStaff);
+        if (navigationView.getMenu().findItem(R.id.navProducts) != null) {
+            navigationView.getMenu()
+                    .findItem(R.id.navProducts)
+                    .setVisible(isOwner);
+        }
+        if (navigationView.getMenu().findItem(R.id.navSales) != null) {
+            navigationView.getMenu()
+                    .findItem(R.id.navSales)
+                    .setVisible(isSalesStaff);
+        }
 
         if (isOwner) {
             roleLabel = R.string.home_owner;
 
-            addFeature(
-                    R.string.home_products,
-                    ProductListActivity.class
-            );
+            addPendingFeature(R.string.home_categories);
+            addFeature(R.string.home_products, ProductListActivity.class);
+            addPendingFeature(R.string.home_suppliers);
+            addPendingFeature(R.string.home_batches);
+            addPendingFeature(R.string.home_stocktaking);
+            addPendingFeature(R.string.home_alerts);
+            addSaleFeature();
+            addOrdersFeature();
+            addReportsFeature();
+            addPromotionsFeature();
 
         } else if (isSalesStaff) {
             roleLabel = R.string.home_sales_staff;
 
-            addPendingFeature(R.string.home_sales);
+            addSaleFeature();
+            addOrdersFeature();
 
         } else {
             roleLabel = R.string.home_delivery_staff;
+
+            addOrdersFeature();
         }
 
         TextView tvRole = findViewById(R.id.tvRole);
@@ -318,11 +333,45 @@ public class MainActivity extends AppCompatActivity {
         menuContainer.addView(button);
     }
 
+    private void addSaleFeature() {
+        Button button = new Button(this);
+        button.setText(R.string.home_sales);
+        button.setOnClickListener(view ->
+                startActivity(new Intent(MainActivity.this, PosActivity.class))
+        );
+        menuContainer.addView(button);
+    }
+
+    private void addOrdersFeature() {
+        Button button = new Button(this);
+        button.setText(R.string.home_orders);
+        button.setOnClickListener(view ->
+                startActivity(new Intent(MainActivity.this, OrdersActivity.class))
+        );
+        menuContainer.addView(button);
+    }
+
+    private void addPromotionsFeature() {
+        Button button = new Button(this);
+        button.setText(R.string.home_promotions);
+        button.setOnClickListener(view ->
+                startActivity(new Intent(MainActivity.this, PromotionsActivity.class))
+        );
+        menuContainer.addView(button);
+    }
+
+    private void addReportsFeature() {
+        Button button = new Button(this);
+        button.setText(R.string.home_reports);
+        button.setOnClickListener(view ->
+                startActivity(new Intent(MainActivity.this, ReportsActivity.class))
+        );
+        menuContainer.addView(button);
+    }
+
     private void addPendingFeature(@StringRes int titleRes) {
         Button button = new Button(this);
-
         button.setText(titleRes);
-
         button.setOnClickListener(view ->
                 Toast.makeText(
                         this,
@@ -330,7 +379,6 @@ public class MainActivity extends AppCompatActivity {
                         Toast.LENGTH_SHORT
                 ).show()
         );
-
         menuContainer.addView(button);
     }
 
