@@ -16,3 +16,6 @@
 
 ## Kiem thu man hinh chon & loc ngan hang
 - Kiem tra tim kiem ngan hang theo ten/viet tat khong phan biet hoa thuong.
+
+## Kiem thu form them the tin dung
+- Xac nhan validate dinh dang so the, ngay het han va CVV truoc khi luu.
