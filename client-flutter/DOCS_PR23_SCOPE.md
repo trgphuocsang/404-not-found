@@ -25,3 +25,6 @@
 
 ## Bao mat tai khoan & phien dang nhap
 - Chi luu thong tin can thiet, khong luu raw card/CCCD trong bo nho cuc bo.
+
+## Cai dat & Ho so ca nhan
+- Ra soat dieu huong tu Profile sang Settings, Security va Review.
