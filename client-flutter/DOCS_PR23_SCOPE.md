@@ -22,3 +22,6 @@
 
 ## Kiem thu phuong thuc thanh toan
 - Kiem tra dong bo trang thai mac dinh va hien thi UI nhat quan.
+
+## Bao mat tai khoan & phien dang nhap
+- Chi luu thong tin can thiet, khong luu raw card/CCCD trong bo nho cuc bo.
