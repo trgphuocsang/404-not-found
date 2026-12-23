@@ -28,3 +28,6 @@
 
 ## Cai dat & Ho so ca nhan
 - Ra soat dieu huong tu Profile sang Settings, Security va Review.
+
+## Trai nghiem danh gia ung dung
+- Kiem tra bottom sheet danh gia hien thi dung va dong an toan.
