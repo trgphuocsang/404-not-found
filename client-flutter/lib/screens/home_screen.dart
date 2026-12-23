@@ -4,18 +4,27 @@ import '../models/category.dart';
 import '../models/product.dart';
 import '../models/user.dart';
 import '../services/api_client.dart';
+import '../services/cart_controller.dart';
 import '../services/catalog_service.dart';
+import '../widgets/product_image.dart';
+import 'product_detail_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final UserModel user;
   final CatalogService catalogService;
   final VoidCallback onLogout;
+  final CartController? cartController;
+  final VoidCallback? onOpenCart;
+  final VoidCallback? onOpenProfile;
 
   const HomeScreen({
     super.key,
     required this.user,
     required this.catalogService,
     required this.onLogout,
+    this.cartController,
+    this.onOpenCart,
+    this.onOpenProfile,
   });
 
   @override
@@ -27,6 +36,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   final _searchController = TextEditingController();
   final _scrollController = ScrollController();
+
+  late final CartController _cartController;
+  late final bool _ownsCartController;
 
   List<CategoryModel> _categories = const [];
   int? _selectedCategoryId;
@@ -42,6 +54,8 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    _ownsCartController = widget.cartController == null;
+    _cartController = widget.cartController ?? CartController();
     _scrollController.addListener(_onScroll);
     _loadInitialData();
   }
@@ -50,6 +64,9 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     _searchController.dispose();
     _scrollController.dispose();
+    if (_ownsCartController) {
+      _cartController.dispose();
+    }
     super.dispose();
   }
 
@@ -85,6 +102,18 @@ class _HomeScreenState extends State<HomeScreen> {
     await _loadProducts(loadMore: false);
   }
 
+  String? _resolveCategoryFilter() {
+    final selectedId = _selectedCategoryId;
+    if (selectedId == null) return null;
+    for (final cat in _categories) {
+      if (cat.id == selectedId) {
+        final code = cat.maDanhMuc?.trim() ?? '';
+        return code.isNotEmpty ? code : cat.id.toString();
+      }
+    }
+    return selectedId.toString();
+  }
+
   Future<void> _loadProducts({required bool loadMore}) async {
     if (loadMore) {
       setState(() => _isLoadingMore = true);
@@ -99,8 +128,8 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final offset = loadMore ? _products.length : 0;
       final items = await widget.catalogService.getProducts(
-        danhMucId: _selectedCategoryId,
-        search: _searchQuery,
+        danhMuc: _resolveCategoryFilter(),
+        tuKhoa: _searchQuery,
         limit: _pageSize,
         offset: offset,
       );
@@ -144,6 +173,19 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadProducts(loadMore: false);
   }
 
+  void _openProductDetail(ProductModel product) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ProductDetailScreen(
+          initialProduct: product,
+          cartController: _cartController,
+          catalogService: widget.catalogService,
+          userId: widget.user.id.toString(),
+        ),
+      ),
+    );
+  }
+
   String _formatPrice(double price) {
     final rounded = price.round().toString();
     final buffer = StringBuffer();
@@ -160,8 +202,50 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('Xin chào, ${widget.user.hoTen}'),
+        title: Semantics(
+          label: 'Mở hồ sơ cá nhân',
+          button: true,
+          child: InkWell(
+            onTap: widget.onOpenProfile,
+            customBorder: const CircleBorder(),
+            child: Tooltip(
+              message: 'Hồ sơ cá nhân',
+              child: CircleAvatar(
+                radius: 22,
+                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                child: ClipOval(
+                  child: (widget.user.anhDaiDien?.trim().isNotEmpty ?? false)
+                      ? Image.network(
+                          widget.user.anhDaiDien!,
+                          width: 44,
+                          height: 44,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) =>
+                              const Icon(Icons.person_outline),
+                        )
+                      : const Icon(Icons.person_outline),
+                ),
+              ),
+            ),
+          ),
+        ),
         actions: [
+          if (widget.onOpenCart != null)
+            AnimatedBuilder(
+              animation: _cartController,
+              builder: (context, _) {
+                final count = _cartController.totalQuantity;
+                return IconButton(
+                  onPressed: widget.onOpenCart,
+                  tooltip: 'Giỏ hàng',
+                  icon: Badge(
+                    isLabelVisible: count > 0,
+                    label: Text('$count'),
+                    child: const Icon(Icons.shopping_cart_outlined),
+                  ),
+                );
+              },
+            ),
           IconButton(
             onPressed: widget.onLogout,
             icon: const Icon(Icons.logout),
@@ -199,29 +283,31 @@ class _HomeScreenState extends State<HomeScreen> {
             height: 46,
             child: _isLoadingCategories
                 ? const Center(child: LinearProgressIndicator())
-                : ListView(
+                : ListView.builder(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(horizontal: 12),
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: const Text('Tất cả'),
-                          selected: _selectedCategoryId == null,
-                          onSelected: (_) => _onSelectCategory(null),
-                        ),
-                      ),
-                      ..._categories.map(
-                        (cat) => Padding(
+                    itemCount: _categories.length + 1,
+                    itemBuilder: (context, index) {
+                      if (index == 0) {
+                        return Padding(
                           padding: const EdgeInsets.only(right: 8),
                           child: ChoiceChip(
-                            label: Text(cat.tenDanhMuc),
-                            selected: _selectedCategoryId == cat.id,
-                            onSelected: (_) => _onSelectCategory(cat.id),
+                            label: const Text('Tất cả'),
+                            selected: _selectedCategoryId == null,
+                            onSelected: (_) => _onSelectCategory(null),
                           ),
+                        );
+                      }
+                      final cat = _categories[index - 1];
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text(cat.tenDanhMuc),
+                          selected: _selectedCategoryId == cat.id,
+                          onSelected: (_) => _onSelectCategory(cat.id),
                         ),
-                      ),
-                    ],
+                      );
+                    },
                   ),
           ),
           const Divider(height: 1),
@@ -283,19 +369,30 @@ class _HomeScreenState extends State<HomeScreen> {
           }
 
           final product = _products[index];
+          final subtitleParts = <String>[
+            if (product.tenDanhMuc != null && product.tenDanhMuc!.isNotEmpty)
+              product.tenDanhMuc!,
+            product.donViTinh,
+            stockStatusLabel(product.tinhTrangTon),
+          ];
+
           return Card(
             child: ListTile(
-              leading: _ProductThumb(url: product.hinhAnhUrl),
+              onTap: () => _openProductDetail(product),
+              leading: ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: ProductNetworkImage(
+                  imageUrl: product.hinhAnhUrl,
+                  height: 52,
+                  width: 52,
+                ),
+              ),
               title: Text(
                 product.tenSanPham,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
-              subtitle: Text(
-                product.tenDanhMuc != null && product.tenDanhMuc!.isNotEmpty
-                    ? '${product.tenDanhMuc} · ${product.donViTinh}'
-                    : product.donViTinh,
-              ),
+              subtitle: Text(subtitleParts.join(' · ')),
               trailing: Text(
                 _formatPrice(product.giaBan),
                 style: TextStyle(
@@ -306,45 +403,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           );
         },
-      ),
-    );
-  }
-}
-
-class _ProductThumb extends StatelessWidget {
-  final String? url;
-
-  const _ProductThumb({this.url});
-
-  @override
-  Widget build(BuildContext context) {
-    final clean = url?.trim() ?? '';
-    if (clean.isEmpty || !clean.startsWith('http')) {
-      return const SizedBox(
-        width: 52,
-        height: 52,
-        child: DecoratedBox(
-          decoration: BoxDecoration(color: Colors.black12),
-          child: Icon(Icons.inventory_2_outlined),
-        ),
-      );
-    }
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(6),
-      child: Image.network(
-        clean,
-        width: 52,
-        height: 52,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => const SizedBox(
-          width: 52,
-          height: 52,
-          child: DecoratedBox(
-            decoration: BoxDecoration(color: Colors.black12),
-            child: Icon(Icons.broken_image_outlined),
-          ),
-        ),
       ),
     );
   }

@@ -30,10 +30,10 @@ class CatalogService {
   }
 
   Future<List<ProductModel>> getProducts({
-    int? danhMucId,
-    String? search,
+    String? danhMuc,
+    String? tuKhoa,
     String trangThai = 'DANG_BAN',
-    int limit = 15,
+    int limit = 50,
     int offset = 0,
   }) async {
     final query = <String, String>{
@@ -42,13 +42,14 @@ class CatalogService {
       'offset': offset.toString(),
     };
 
-    if (danhMucId != null) {
-      query['danhMucId'] = danhMucId.toString();
+    final cleanCategory = danhMuc?.trim() ?? '';
+    if (cleanCategory.isNotEmpty) {
+      query['danhMuc'] = cleanCategory;
     }
 
-    final cleanSearch = search?.trim() ?? '';
+    final cleanSearch = tuKhoa?.trim() ?? '';
     if (cleanSearch.isNotEmpty) {
-      query['q'] = cleanSearch;
+      query['tuKhoa'] = cleanSearch;
     }
 
     final data = await _apiClient.get(
@@ -67,6 +68,17 @@ class CatalogService {
       }
     }
     return result;
+  }
+
+  Future<ProductModel> getProductDetail(int id) async {
+    final data = await _apiClient.get('/san-pham/$id');
+    if (data is Map<String, dynamic>) {
+      final raw = data['data'] ?? data['sanPham'] ?? data['san_pham'] ?? data;
+      if (raw is Map<String, dynamic>) {
+        return ProductModel.fromJson(raw);
+      }
+    }
+    throw const ApiException(message: 'Không đọc được chi tiết sản phẩm.');
   }
 
   List<dynamic> _extractList(dynamic data, {required List<String> keys}) {

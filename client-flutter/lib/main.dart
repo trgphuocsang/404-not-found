@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
 import 'models/user.dart';
-import 'screens/home_screen.dart';
+import 'screens/biometric_lock_gate.dart';
 import 'screens/login_screen.dart';
+import 'screens/main_shell_screen.dart';
 import 'services/api_client.dart';
 import 'services/auth_service.dart';
 import 'services/catalog_service.dart';
@@ -20,7 +21,17 @@ class Tv3ClientApp extends StatelessWidget {
       title: 'Bách Hóa 404 - TV3',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.green),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF167A45),
+          brightness: Brightness.light,
+        ),
+        scaffoldBackgroundColor: const Color(0xFFF6F8F5),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Colors.white,
+          foregroundColor: Color(0xFF173B2A),
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+        ),
         useMaterial3: true,
       ),
       home: const SessionGateScreen(),
@@ -38,8 +49,9 @@ class SessionGateScreen extends StatefulWidget {
 class _SessionGateScreenState extends State<SessionGateScreen> {
   final ApiClient _apiClient = ApiClient();
   late final AuthService _authService = AuthService(apiClient: _apiClient);
-  late final CatalogService _catalogService =
-      CatalogService(apiClient: _apiClient);
+  late final CatalogService _catalogService = CatalogService(
+    apiClient: _apiClient,
+  );
 
   bool _isChecking = true;
   UserModel? _currentUser;
@@ -87,9 +99,7 @@ class _SessionGateScreenState extends State<SessionGateScreen> {
   @override
   Widget build(BuildContext context) {
     if (_isChecking) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     if (_restoreError != null) {
@@ -124,10 +134,14 @@ class _SessionGateScreenState extends State<SessionGateScreen> {
       );
     }
 
-    return HomeScreen(
-      user: user,
-      catalogService: _catalogService,
+    return BiometricLockGate(
       onLogout: _logout,
+      child: MainShellScreen(
+        user: user,
+        catalogService: _catalogService,
+        authService: _authService,
+        onLogout: _logout,
+      ),
     );
   }
 }

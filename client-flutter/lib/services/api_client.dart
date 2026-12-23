@@ -205,9 +205,12 @@ class ApiClient {
                 'Yêu cầu không hợp lệ (HTTP ${response.statusCode}).',
           );
       }
-    } on SocketException {
-      throw const ApiException(
-        message: 'Mất kết nối mạng. Vui lòng kiểm tra Wi-Fi/4G và thử lại.',
+    } on SocketException catch (e) {
+      final detail = (e.osError?.message ?? e.message).trim();
+      throw ApiException(
+        message: detail.isNotEmpty
+            ? 'Mất kết nối mạng ($detail).'
+            : 'Mất kết nối mạng. Vui lòng kiểm tra Wi-Fi/4G và thử lại.',
       );
     } on TimeoutException {
       throw const ApiException(
@@ -220,9 +223,9 @@ class ApiClient {
       );
     } on ApiException {
       rethrow;
-    } catch (_) {
-      throw const ApiException(
-        message: 'Đã xảy ra lỗi không xác định khi gọi API.',
+    } catch (e) {
+      throw ApiException(
+        message: 'Lỗi gọi API: $e',
       );
     }
   }

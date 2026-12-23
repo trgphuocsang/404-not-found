@@ -77,7 +77,8 @@ router.post("/dang-nhap", async (req, res, next) => {
         }
 
         const ketQua = await pool.query(
-            `SELECT id, ma_nguoi_dung, ho_ten, so_dien_thoai, email, mat_khau_hash, vai_tro, trang_thai
+            `SELECT id, ma_nguoi_dung, ho_ten, so_dien_thoai, email, anh_dai_dien,
+                    mat_khau_hash, vai_tro, trang_thai
              FROM nguoi_dung WHERE so_dien_thoai = $1`,
             [soDienThoai]
         );
@@ -110,6 +111,7 @@ router.post("/dang-nhap", async (req, res, next) => {
                 hoTen: nguoiDung.ho_ten,
                 soDienThoai: nguoiDung.so_dien_thoai,
                 email: nguoiDung.email,
+                anhDaiDien: nguoiDung.anh_dai_dien,
                 vaiTro: nguoiDung.vai_tro
             }
         });

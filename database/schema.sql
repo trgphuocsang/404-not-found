@@ -254,7 +254,10 @@ CREATE TABLE IF NOT EXISTS don_hang (
     nguoi_nhan VARCHAR(100),
     so_dien_thoai_nhan VARCHAR(15),
     dia_chi_giao TEXT,
+    ngay_giao_du_kien DATE,
     khung_gio_giao VARCHAR(50),
+    don_vi_van_chuyen VARCHAR(30) NOT NULL DEFAULT 'NOI_BO',
+    ly_do_huy TEXT,
     tong_tien_hang NUMERIC(12, 2) NOT NULL DEFAULT 0
         CONSTRAINT chk_don_hang_tong_tien_hang
         CHECK (tong_tien_hang >= 0),
@@ -277,6 +280,16 @@ CREATE TABLE IF NOT EXISTS don_hang (
         CHECK (loai_don <> 'TAI_QUAY' OR phi_giao_hang = 0),
     CONSTRAINT chk_don_hang_cong_thuc_tien
         CHECK (tong_thanh_toan = tong_tien_hang - tien_giam_gia + phi_giao_hang)
+);
+
+CREATE TABLE IF NOT EXISTS lich_su_don_hang (
+    id BIGSERIAL PRIMARY KEY,
+    don_hang_id INTEGER NOT NULL
+        CONSTRAINT fk_lich_su_don_hang_don_hang
+        REFERENCES don_hang(id) ON UPDATE CASCADE ON DELETE CASCADE,
+    trang_thai VARCHAR(30) NOT NULL,
+    ghi_chu TEXT,
+    thoi_diem TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- =============================================================================
@@ -306,6 +319,8 @@ CREATE TABLE IF NOT EXISTS chi_tiet_don (
     thanh_tien NUMERIC(12, 2) NOT NULL
         CONSTRAINT chk_chi_tiet_don_thanh_tien
         CHECK (thanh_tien >= 0),
+    trang_thai VARCHAR(20) NOT NULL DEFAULT 'HOAT_DONG',
+    ly_do_huy TEXT,
     CONSTRAINT uq_chi_tiet_don_don_sp
         UNIQUE (don_hang_id, san_pham_id),
     CONSTRAINT chk_chi_tiet_don_cong_thuc
@@ -490,6 +505,8 @@ CREATE INDEX IF NOT EXISTS idx_don_hang_nhan_vien_ban ON don_hang(nhan_vien_ban_
 CREATE INDEX IF NOT EXISTS idx_don_hang_nhan_vien_giao ON don_hang(nhan_vien_giao_id, trang_thai);
 CREATE INDEX IF NOT EXISTS idx_don_hang_ngay_dat ON don_hang(ngay_dat DESC);
 CREATE INDEX IF NOT EXISTS idx_don_hang_loai_trang_thai ON don_hang(loai_don, trang_thai);
+CREATE INDEX IF NOT EXISTS idx_lich_su_don_hang_order_time
+    ON lich_su_don_hang(don_hang_id, thoi_diem);
 
 -- Index cho chi_tiet_don va chi_tiet_don_lo (bao cao doanh thu & lai gop)
 CREATE INDEX IF NOT EXISTS idx_chi_tiet_don_don_hang ON chi_tiet_don(don_hang_id);

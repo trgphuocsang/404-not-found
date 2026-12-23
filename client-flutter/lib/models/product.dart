@@ -7,6 +7,8 @@ class ProductModel {
   final int? danhMucId;
   final String? tenDanhMuc;
   final String? trangThai;
+  final String? tinhTrangTon;
+  final String? moTa;
 
   const ProductModel({
     required this.id,
@@ -17,6 +19,8 @@ class ProductModel {
     this.danhMucId,
     this.tenDanhMuc,
     this.trangThai,
+    this.tinhTrangTon,
+    this.moTa,
   });
 
   factory ProductModel.fromJson(Map<String, dynamic> json) {
@@ -40,14 +44,19 @@ class ProductModel {
       donViTinh:
           (json['don_vi_tinh'] ?? json['donViTinh'] ?? 'sp').toString(),
       giaBan: giaBan,
-      hinhAnhUrl:
-          (json['hinh_anh_url'] ?? json['hinhAnhUrl'] ?? json['hinhAnh'])
-              ?.toString(),
+      hinhAnhUrl: (json['hinh_anh'] ??
+              json['hinh_anh_url'] ??
+              json['hinhAnhUrl'] ??
+              json['hinhAnh'])
+          ?.toString(),
       danhMucId: danhMucId,
       tenDanhMuc:
           (json['ten_danh_muc'] ?? json['tenDanhMuc'])?.toString(),
       trangThai:
           (json['trang_thai'] ?? json['trangThai'])?.toString(),
+      tinhTrangTon:
+          (json['tinh_trang_ton'] ?? json['tinhTrangTon'])?.toString(),
+      moTa: (json['mo_ta'] ?? json['moTa'])?.toString(),
     );
   }
 }

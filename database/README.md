@@ -2,7 +2,7 @@
 
 ## 1. Giới thiệu & Công nghệ sử dụng
 
-Module Database của dự án **Hệ thống quản lý cửa hàng bách hóa khu dân cư** (môn **INT4211**) được xây dựng trên **PostgreSQL 15+** (tương thích PostgreSQL Local và **Supabase**), gồm **13 bảng nghiệp vụ** phục vụ quản lý danh mục, sản phẩm, nhập kho theo lô, bán hàng tại quầy (POS), đặt đơn giao hàng, kiểm kê, hủy hàng hết hạn và khuyến mãi.
+Module Database của dự án **Hệ thống quản lý cửa hàng bách hóa khu dân cư** (môn **INT4211**) được xây dựng trên **PostgreSQL 15+** (tương thích PostgreSQL Local và **Supabase**), gồm **13 bảng nghiệp vụ** cùng bảng hỗ trợ `lich_su_don_hang` để theo dõi tiến trình đơn hàng.
 
 - **Quy ước thiết kế**: Tên bảng/cột chuẩn `snake_case` tiếng Việt không dấu; tiền tệ dùng `NUMERIC(12, 2)`; thời gian dùng `TIMESTAMPTZ` và `DATE`; mật khẩu mã hóa `bcrypt` (`$2b$10$...`); hình ảnh lưu URL `TEXT` (Supabase Storage).
 - **Trọng tâm nghiệp vụ**: Quản lý tồn kho theo từng **Lô hàng (`lo_hang`)**, xuất kho ưu tiên lô có hạn sử dụng gần nhất theo nguyên tắc **FEFO (First Expired, First Out)** và lưu lại giá nhập thực tế tại thời điểm bán trong bảng `chi_tiet_don_lo` để tính chính xác giá vốn – lãi gộp.
@@ -21,13 +21,15 @@ Các bảng được định nghĩa theo đúng thứ tự phụ thuộc khóa n
 | 4 | `san_pham` | Thông tin mặt hàng, mã vạch (`ma_vach` EAN-13 quét tại quầy), đơn vị tính, giá bán niêm yết và ngưỡng `ton_toi_thieu`. | **160** |
 | 5 | `lo_hang` | Quản lý tồn kho theo từng lô nhập: `so_luong_nhap`, `so_luong_con`, `gia_nhap`, `ngay_nhap`, `han_su_dung` và `trang_thai` (`CON_HANG`, `HET_HANG`, `HET_HAN`, `DA_HUY`). | **340** |
 | 6 | `khuyen_mai` | Chương trình giảm giá (`PHAN_TRAM` / `SO_TIEN`) áp dụng cho lô cận hạn (`LO_CAN_HAN`), sản phẩm (`SAN_PHAM`) hoặc toàn đơn (`DON_HANG`). | **20** |
-| 7 | `don_hang` | Đơn bán tại quầy (`TAI_QUAY`) và đơn đặt giao hàng (`GIAO_HANG`), quản lý trạng thái đơn, khung giờ giao và công thức thanh toán. | **120** |
-| 8 | `chi_tiet_don` | Chi tiết từng mặt hàng khách mua trong đơn hàng (`so_luong`, `don_gia_ban`, `tien_giam`, `thanh_tien`). | **420** |
+| 7 | `don_hang` | Đơn bán tại quầy (`TAI_QUAY`) và đơn đặt giao hàng (`GIAO_HANG`), quản lý trạng thái, lịch giao, đơn vị vận chuyển, lý do hủy và công thức thanh toán. | **120** |
+| 8 | `chi_tiet_don` | Chi tiết từng mặt hàng khách mua trong đơn hàng (`so_luong`, `don_gia_ban`, `tien_giam`, `thanh_tien`) và trạng thái/lý do hủy món. | **420** |
 | 9 | `chi_tiet_don_lo` | Truy vết từng lô hàng đã xuất theo FEFO cho mỗi dòng `chi_tiet_don`, lưu `so_luong_xuat`, `gia_nhap_tai_thoi_diem_ban` và `thanh_tien_gia_von`. | **447** |
 | 10 | `kiem_ke` | Biên bản kiểm kê tồn kho thực tế theo từng lô, đối chiếu `so_luong_he_thong` và `so_luong_thuc_te` để tính `chenh_lech`. | **25** |
 | 11 | `huy_hang` | Phiếu tiêu hủy các lô hàng hết hạn sử dụng (`HET_HAN`) hoặc hư hỏng (`HU_HONG`), lưu `so_luong_huy`, `don_gia_von` và `tong_gia_tri_huy`. | **20** |
 | 12 | `mua_thuong_xuyen` | Danh sách sản phẩm mua quen thuộc của khách hàng và đăng ký nhận thông báo khi có khuyến mãi hàng cận hạn. | **60** |
 | 13 | `thong_bao` | Thông báo gửi người dùng theo 4 nhóm: `KHUYEN_MAI`, `DON_HANG`, `CANH_BAO_KHO` (tồn thấp, lô cận hạn < 7 ngày) và `HE_THONG`. | **50** |
+
+`schema.sql` tạo thêm bảng hỗ trợ `lich_su_don_hang` (lịch sử trạng thái và yêu cầu giao lại), không tính vào 13 bảng nghiệp vụ.
 
 *(Tài khoản mẫu trong `nguoi_dung` có mật khẩu mặc định là `MatKhau@123`, đã lưu dưới dạng bcrypt hash).*
 
@@ -76,7 +78,7 @@ Thống nhất sử dụng tên Database local là **`bach_hoa_404`**:
   psql -U postgres -c "CREATE DATABASE bach_hoa_404 WITH ENCODING 'UTF8';"
   ```
 
-### 4.4. Chạy `database/schema.sql` (Tạo 13 bảng & 26 chỉ mục)
+### 4.4. Chạy `database/schema.sql` (Tạo 14 bảng & 27 chỉ mục)
 File [`database/schema.sql`](./schema.sql) dùng `CREATE TABLE IF NOT EXISTS` nên an toàn, không tự động xóa bảng đã có.
 - **Cách 1 (Bằng `psql` tại thư mục gốc `404-not-found`)**:
   ```bash
@@ -86,11 +88,21 @@ File [`database/schema.sql`](./schema.sql) dùng `CREATE TABLE IF NOT EXISTS` n�
   1. Click chuột phải vào database **`bach_hoa_404`** -> chọn **Query Tool**.
   2. Nhấn biểu tượng **Open File** (hình thư mục) -> chọn file `database/schema.sql`.
   3. Nhấn **Execute Script** (biểu tượng `▶` hoặc phím **`F5`**).
-  4. Mở rộng `bach_hoa_404` -> `Schemas` -> `public` -> click chuột phải vào **`Tables`** chọn **Refresh** để kiểm tra đã có đủ **13 bảng**.
+  4. Mở rộng `bach_hoa_404` -> `Schemas` -> `public` -> click chuột phải vào **`Tables`** chọn **Refresh** để kiểm tra đã có đủ **14 bảng** (13 nghiệp vụ và 1 hỗ trợ).
+
+### 4.4.1. Nâng cấp Database hiện có
+
+Trước khi deploy backend mới, chạy migration một lần trên database hiện có. Không chạy `seed.sql` để áp dụng thay đổi schema.
+
+- **Bằng `psql` tại thư mục gốc `404-not-found`**:
+  ```bash
+  psql -U postgres -d bach_hoa_404 -v ON_ERROR_STOP=1 -f backend/migrations/20261223_order_delivery_upgrade.sql
+  ```
+- **Trên Supabase/pgAdmin**: mở và chạy nội dung `backend/migrations/20261223_order_delivery_upgrade.sql` trong SQL Editor/Query Tool của đúng database.
 
 ### 4.5. Chạy `database/seed.sql` (Nạp dữ liệu mẫu)
 
-> **⚠️ Cảnh báo `TRUNCATE`**: File [`database/seed.sql`](./seed.sql) có lệnh `TRUNCATE TABLE ... RESTART IDENTITY CASCADE` ở đầu file sẽ xóa toàn bộ dữ liệu hiện có trong 13 bảng trước khi nạp dữ liệu mẫu. **Chỉ chạy `seed.sql` khi khởi tạo Database mới hoặc làm mới môi trường kiểm thử; không chạy trên Database dùng chung đang có dữ liệu thật.**
+> **⚠️ Cảnh báo `TRUNCATE`**: File [`database/seed.sql`](./seed.sql) có lệnh `TRUNCATE TABLE ... RESTART IDENTITY CASCADE` ở đầu file sẽ xóa toàn bộ dữ liệu hiện có trong 13 bảng nghiệp vụ trước khi nạp dữ liệu mẫu. **Chỉ chạy `seed.sql` khi khởi tạo Database mới hoặc làm mới môi trường kiểm thử; không chạy trên Database dùng chung đang có dữ liệu thật.**
 
 - **Cách 1 (Bằng `psql` tại thư mục gốc `404-not-found`)**:
   ```bash
@@ -105,7 +117,7 @@ File [`database/schema.sql`](./schema.sql) dùng `CREATE TABLE IF NOT EXISTS` n�
 Mở **Query Tool** của `bach_hoa_404` trên pgAdmin 4 (hoặc `psql -U postgres -d bach_hoa_404`) và chạy các lệnh kiểm tra sau:
 
 ```sql
--- 1. Kiểm tra đủ 13 bảng và 26 index tối ưu truy vấn (57 tổng index nếu tính cả PK/UNIQUE)
+-- 1. Kiểm tra đủ 14 bảng và 27 index tối ưu truy vấn
 SELECT
     (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE') AS so_bang,
     (SELECT COUNT(*) FROM pg_indexes WHERE schemaname = 'public' AND indexname LIKE 'idx_%') AS so_index_tu_tao;
@@ -124,6 +136,7 @@ UNION ALL SELECT '10. kiem_ke', COUNT(*) FROM kiem_ke
 UNION ALL SELECT '11. huy_hang', COUNT(*) FROM huy_hang
 UNION ALL SELECT '12. mua_thuong_xuyen', COUNT(*) FROM mua_thuong_xuyen
 UNION ALL SELECT '13. thong_bao', COUNT(*) FROM thong_bao
+UNION ALL SELECT '14. lich_su_don_hang', COUNT(*) FROM lich_su_don_hang
 ORDER BY bang;
 
 -- 3. Kiểm tra đối soát tồn kho lô hàng, số lượng xuất và khóa ngoại sản phẩm (Kết quả mong đợi: cả 3 cột đều = 0)
