@@ -9,6 +9,7 @@ import com.nhom404.bachhoa.admin.model.LoginResponse;
 import com.nhom404.bachhoa.admin.model.OrderDetailResponse;
 import com.nhom404.bachhoa.admin.model.OrderStatusRequest;
 import com.nhom404.bachhoa.admin.model.PosOrderRequest;
+import com.nhom404.bachhoa.admin.model.Product;
 import com.nhom404.bachhoa.admin.model.ReportOverviewResponse;
 
 import java.util.List;
@@ -38,9 +39,17 @@ public interface ApiService {
     @POST("ban-tai-quay")
     Call<OrderDetailResponse> createPosOrder(@Body PosOrderRequest request);
 
-    // sản phẩm
+    // Giữ nguyên cho ProductListActivity (origin/main)
     @GET("san-pham")
-    Call<List<JsonObject>> getProducts(
+    Call<List<Product>> getProducts(
+            @Query("tuKhoa") String keyword,
+            @Query("limit") Integer limit,
+            @Query("offset") Integer offset
+    );
+
+    // Đổi tên cho luồng POS (TV5)
+    @GET("san-pham")
+    Call<List<JsonObject>> getPosProducts(
             @Query("search") String search,
             @Query("danhMucId") Integer danhMucId
     );

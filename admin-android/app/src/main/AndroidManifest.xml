@@ -6,6 +6,8 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Dùng để chạy trên đt với wifi debug -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <application
         android:allowBackup="true"
@@ -36,17 +38,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
         <activity
             android:name=".PosActivity"
             android:exported="false" />
-
         <activity
             android:name=".OrdersActivity"
             android:exported="false" />
-
         <activity
             android:name=".ReportsActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ProductListActivity"
             android:exported="false" />
     </application>
 

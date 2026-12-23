@@ -359,7 +359,7 @@ public class PosActivity extends AppCompatActivity {
     private void loadProductsFromApi(String keyword) {
         setPosState(STATE_LOADING, "Đang tải danh sách sản phẩm...");
         ApiClient.getApiService(this)
-                .getProducts(keyword, null)
+                .getPosProducts(keyword, null)
                 .enqueue(new Callback<List<JsonObject>>() {
                     @Override
                     public void onResponse(@NonNull Call<List<JsonObject>> call,

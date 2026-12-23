@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| **API đang chạy** | https://four04-not-found-4m1b.onrender.com (kiểm tra: [`/health`](https://four04-not-found-4m1b.onrender.com/health)) |
+| **API đang chạy** | https://four04-not-found-4m1b.onrender.com (kiểm tra: [`/health`](https://four04-not-found-4m1b.onrender.com/health), [`/danh-muc`](https://four04-not-found-4m1b.onrender.com/danh-muc), [`/san-pham`](https://four04-not-found-4m1b.onrender.com/san-pham), [`/khuyen-mai`](https://four04-not-found-4m1b.onrender.com/khuyen-mai)) |
 | **Phân tích & Thiết kế** | [docs/phan-tich-thiet-ke.md](docs/phan-tich-thiet-ke.md) |
 | **Cơ sở dữ liệu** | [database/README.md](database/README.md) (`13 bảng` · `FEFO`) |
 
@@ -110,7 +110,30 @@ git commit -m "feat: implement authentication"
 git push -u origin feature/tv1-auth
 ```
 
-## ⚠️ Lưu ý
+## Hướng dẫn chạy Backend
+
+- **API Online (Render):** `https://four04-not-found-4m1b.onrender.com` (kiểm tra trạng thái: `GET /health`).
+- **Chạy trên máy cá nhân (Local):**
+  1. Khởi tạo CSDL PostgreSQL từ `database/schema.sql` và `database/seed.sql` (xem chi tiết tại `database/README.md`).
+  2. Tạo file `backend/.env` dựa theo `backend/.env.example` và điền `DATABASE_URL`, `JWT_SECRET`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`.
+  3. Cài thư viện và khởi động server:
+     ```bash
+     cd backend
+     npm install
+     npm start
+     ```
+
+##  Tài khoản thử mỗi vai trò
+
+Mật khẩu mặc định của toàn bộ tài khoản mẫu trong `database/seed.sql`: `MatKhau@123`
+
+| Vai trò | Số điện thoại đăng nhập | Mật khẩu |
+| Chủ cửa hàng (`CHU_CUA_HANG`) | `0901000001` | `MatKhau@123` |
+| Nhân viên bán hàng (`NHAN_VIEN_BAN_HANG`) | `0901000002` | `MatKhau@123` |
+| Nhân viên giao hàng (`NHAN_VIEN_GIAO_HANG`) | `0901000006` | `MatKhau@123` |
+| Khách hàng (`KHACH_HANG`) | `0912000009` | `MatKhau@123` |
+
+##  Lưu ý
 - Mỗi thành viên tối thiểu 15 commit có ý nghĩa trong quá trình thực hiện.
 - Không tự ý chỉnh sửa phần code do thành viên khác phụ trách.
 - Thông báo cho nhóm khi có thay đổi liên quan đến API.
