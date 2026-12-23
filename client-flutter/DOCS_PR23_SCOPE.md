@@ -19,3 +19,6 @@
 
 ## Kiem thu form them the tin dung
 - Xac nhan validate dinh dang so the, ngay het han va CVV truoc khi luu.
+
+## Kiem thu phuong thuc thanh toan
+- Kiem tra dong bo trang thai mac dinh va hien thi UI nhat quan.
