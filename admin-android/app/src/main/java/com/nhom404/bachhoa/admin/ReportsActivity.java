@@ -1,17 +1,14 @@
 package com.nhom404.bachhoa.admin;
 
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
-import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.annotation.NonNull;
@@ -31,44 +28,40 @@ import com.github.mikephil.charting.data.BarDataSet;
 import com.github.mikephil.charting.data.BarEntry;
 import com.github.mikephil.charting.formatter.IndexAxisValueFormatter;
 import com.google.android.material.snackbar.Snackbar;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.nhom404.bachhoa.admin.model.ReportOverviewResponse;
+import com.nhom404.bachhoa.admin.network.ApiClient;
 
+import java.math.BigDecimal;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
 
-public class ReportsActivity extends AppCompatActivity {
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
 
-    private static final String TAG = "Nhom404_Reports";
-    private static final String STATE_RANGE = "state_report_range";
+public class ReportsActivity extends AppCompatActivity {
 
     private static final String RANGE_TODAY = "TODAY";
     private static final String RANGE_7D = "7D";
     private static final String RANGE_30D = "30D";
 
-    private final Handler mainHandler = new Handler(Looper.getMainLooper());
-    private Runnable pendingLoadRunnable;
-
     private String currentRange = RANGE_TODAY;
+    private Call<ReportOverviewResponse> reportCall;
 
-    private LinearLayout layoutLoading;
-    private LinearLayout layoutError;
+    private LinearLayout layoutLoading, layoutError;
     private NestedScrollView layoutContent;
     private TextView tvErrorMessage;
-
-    private TextView tvKpiRevenue;
-    private TextView tvKpiOrders;
-    private TextView tvKpiNearExpiry;
-    private TextView tvKpiPromotions;
-    private TextView tvChartCaption;
-
-    private TextView tvExpiredCount;
-    private TextView tvExpiredValue;
-
-    private Button btnRangeToday;
-    private Button btnRange7Days;
-    private Button btnRange30Days;
-
+    private TextView tvKpiRevenue, tvKpiOrders, tvKpiNearExpiry, tvKpiPromotions, tvChartCaption;
+    private TextView tvExpiredCount, tvExpiredValue;
+    private Button btnRangeToday, btnRange7Days, btnRange30Days;
     private BarChart barChartReport;
+
     private ReportMetricAdapter categoryProfitAdapter;
     private ReportMetricAdapter longestStockAdapter;
 
@@ -78,21 +71,11 @@ public class ReportsActivity extends AppCompatActivity {
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_reports);
 
-        ViewCompat.setOnApplyWindowInsetsListener(
-                findViewById(R.id.reportsRoot),
-                (view, insets) -> {
-                    Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-                    view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-                    return insets;
-                }
-        );
-
-        if (savedInstanceState != null) {
-            String savedRange = savedInstanceState.getString(STATE_RANGE);
-            if (RANGE_TODAY.equals(savedRange) || RANGE_7D.equals(savedRange) || RANGE_30D.equals(savedRange)) {
-                currentRange = savedRange;
-            }
-        }
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.reportsRoot), (v, insets) -> {
+            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return insets;
+        });
 
         layoutLoading = findViewById(R.id.layoutReportLoading);
         layoutError = findViewById(R.id.layoutReportError);
@@ -104,106 +87,174 @@ public class ReportsActivity extends AppCompatActivity {
         tvKpiNearExpiry = findViewById(R.id.tvKpiNearExpiry);
         tvKpiPromotions = findViewById(R.id.tvKpiPromotions);
         tvChartCaption = findViewById(R.id.tvChartCaption);
-
         tvExpiredCount = findViewById(R.id.tvExpiredCount);
         tvExpiredValue = findViewById(R.id.tvExpiredValue);
 
         btnRangeToday = findViewById(R.id.btnRangeToday);
         btnRange7Days = findViewById(R.id.btnRange7Days);
         btnRange30Days = findViewById(R.id.btnRange30Days);
-
-        Button btnBack = findViewById(R.id.btnBackReport);
-        Button btnRefresh = findViewById(R.id.btnRefreshReport);
-        Button btnRetry = findViewById(R.id.btnRetryReport);
-
         barChartReport = findViewById(R.id.barChartReport);
 
-        RecyclerView rvCategoryGrossProfit = findViewById(R.id.rvCategoryGrossProfit);
-        rvCategoryGrossProfit.setLayoutManager(new LinearLayoutManager(this));
+        RecyclerView rvCategory = findViewById(R.id.rvCategoryGrossProfit);
+        rvCategory.setLayoutManager(new LinearLayoutManager(this));
         categoryProfitAdapter = new ReportMetricAdapter();
-        rvCategoryGrossProfit.setAdapter(categoryProfitAdapter);
+        rvCategory.setAdapter(categoryProfitAdapter);
 
-        RecyclerView rvLongestStock = findViewById(R.id.rvLongestStock);
-        rvLongestStock.setLayoutManager(new LinearLayoutManager(this));
+        RecyclerView rvStock = findViewById(R.id.rvLongestStock);
+        rvStock.setLayoutManager(new LinearLayoutManager(this));
         longestStockAdapter = new ReportMetricAdapter();
-        rvLongestStock.setAdapter(longestStockAdapter);
+        rvStock.setAdapter(longestStockAdapter);
 
-        btnBack.setOnClickListener(v -> finish());
-        btnRefresh.setOnClickListener(v -> loadReportData(currentRange, true));
-        btnRetry.setOnClickListener(v -> loadReportData(currentRange, true));
+        findViewById(R.id.btnBackReport).setOnClickListener(v -> finish());
+        findViewById(R.id.btnRefreshReport).setOnClickListener(v -> loadReport(currentRange, true));
+        findViewById(R.id.btnRetryReport).setOnClickListener(v -> loadReport(currentRange, true));
 
         btnRangeToday.setOnClickListener(v -> selectRange(RANGE_TODAY));
         btnRange7Days.setOnClickListener(v -> selectRange(RANGE_7D));
         btnRange30Days.setOnClickListener(v -> selectRange(RANGE_30D));
 
         updateRangeButtons(currentRange);
-        loadReportData(currentRange, false);
-    }
-
-    @Override
-    protected void onSaveInstanceState(@NonNull Bundle outState) {
-        super.onSaveInstanceState(outState);
-        outState.putString(STATE_RANGE, currentRange);
+        loadReport(currentRange, false);
     }
 
     private void selectRange(String range) {
         currentRange = range;
         updateRangeButtons(range);
-        loadReportData(range, true);
+        loadReport(range, true);
     }
 
-    private void updateRangeButtons(String activeRange) {
-        setFilterStyle(btnRangeToday, RANGE_TODAY.equals(activeRange));
-        setFilterStyle(btnRange7Days, RANGE_7D.equals(activeRange));
-        setFilterStyle(btnRange30Days, RANGE_30D.equals(activeRange));
+    private void updateRangeButtons(String active) {
+        setBtnActive(btnRangeToday, RANGE_TODAY.equals(active));
+        setBtnActive(btnRange7Days, RANGE_7D.equals(active));
+        setBtnActive(btnRange30Days, RANGE_30D.equals(active));
     }
 
-    private void setFilterStyle(Button btn, boolean active) {
-        if (active) {
-            btn.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#2563EB")));
-            btn.setTextColor(Color.WHITE);
-        } else {
-            btn.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#CBD5E1")));
-            btn.setTextColor(Color.parseColor("#1E293B"));
+    private void setBtnActive(Button btn, boolean active) {
+        btn.setBackgroundTintList(ColorStateList.valueOf(
+                Color.parseColor(active ? "#5B4B8C" : "#E3DAEE")));
+        btn.setTextColor(Color.parseColor(active ? "#FFFFFF" : "#3B2B68"));
+    }
+
+    private void loadReport(String range, boolean showToast) {
+        showLoading();
+
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+        Calendar end = Calendar.getInstance();
+        Calendar start = (Calendar) end.clone();
+        if (RANGE_7D.equals(range)) start.add(Calendar.DAY_OF_YEAR, -6);
+        if (RANGE_30D.equals(range)) start.add(Calendar.DAY_OF_YEAR, -29);
+
+        if (reportCall != null) reportCall.cancel();
+        reportCall = ApiClient.getApiService(this)
+                .getReportOverview(sdf.format(start.getTime()), sdf.format(end.getTime()));
+
+        reportCall.enqueue(new Callback<ReportOverviewResponse>() {
+            @Override
+            public void onResponse(@NonNull Call<ReportOverviewResponse> call,
+                                   @NonNull Response<ReportOverviewResponse> response) {
+                if (isFinishing() || isDestroyed()) return;
+                if (!response.isSuccessful() || response.body() == null) {
+                    showError("Không tải được báo cáo (HTTP " + response.code() + ")");
+                    return;
+                }
+                bindOverview(response.body(), range);
+                showContent();
+                if (showToast) {
+                    Snackbar.make(layoutContent, "Đã cập nhật báo cáo", Snackbar.LENGTH_SHORT).show();
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<ReportOverviewResponse> call, @NonNull Throwable t) {
+                if (isFinishing() || isDestroyed() || call.isCanceled()) return;
+                showError("Lỗi kết nối: " + t.getMessage());
+            }
+        });
+    }
+
+    private void bindOverview(ReportOverviewResponse data, String range) {
+        JsonObject revObj = data.doanh_thu != null ? data.doanh_thu : new JsonObject();
+        JsonObject summaryObj = revObj.has("tong_quan") && revObj.get("tong_quan").isJsonObject()
+                ? revObj.getAsJsonObject("tong_quan")
+                : revObj;
+
+        long revenue = getLong(summaryObj, "tong_doanh_thu", "doanh_thu", "tong");
+        int orderCount = getInt(summaryObj, "so_don_hoan_thanh", "so_don_hang", "tong_don", "so_don");
+        int nearExpiry = getInt(revObj, "hang_can_han", "so_lo_can_han");
+        int activePromos = getInt(revObj, "khuyen_mai_dang_chay", "so_khuyen_mai");
+
+        tvKpiRevenue.setText(formatMoney(revenue));
+        tvKpiOrders.setText(String.valueOf(orderCount));
+        tvKpiNearExpiry.setText(nearExpiry + " lô");
+        tvKpiPromotions.setText(activePromos + " CT");
+
+        String fromShort = shortDate(data.tu);
+        String toShort = shortDate(data.den);
+        String rangeText = (!fromShort.isEmpty() && !toShort.isEmpty())
+                ? fromShort + " - " + toShort
+                : (RANGE_7D.equals(range) ? "7 ngày qua" : RANGE_30D.equals(range) ? "30 ngày qua" : "Hôm nay");
+        tvChartCaption.setText("Biểu đồ doanh thu (" + rangeText + ")");
+
+        int expiredLots = getInt(revObj, "so_lo_huy");
+        int expiredUnits = getInt(revObj, "so_san_pham_huy");
+        long expiredValue = getLong(revObj, "gia_tri_huy");
+        tvExpiredCount.setText(expiredLots + " lô / " + expiredUnits + " SP");
+        tvExpiredValue.setText("Giá trị hủy: " + formatMoney(expiredValue));
+
+        List<String> labels = new ArrayList<>();
+        List<Float> values = new ArrayList<>();
+        JsonArray series = getArray(revObj, "theo_ngay", "chi_tiet", "bieu_do");
+        if (series != null) {
+            for (int i = 0; i < series.size(); i++) {
+                JsonElement el = series.get(i);
+                if (!el.isJsonObject()) continue;
+                JsonObject item = el.getAsJsonObject();
+                String label = getString(item, "ngay", "label", "moc");
+                if (label.isEmpty()) label = "#" + (i + 1);
+                float val = (float) getLong(item, "doanh_thu", "tong", "value");
+                labels.add(label);
+                values.add(val);
+            }
         }
-    }
+        bindChart(labels, values);
 
-    private void showLoadingState() {
-        layoutLoading.setVisibility(View.VISIBLE);
-        layoutError.setVisibility(View.GONE);
-        layoutContent.setVisibility(View.GONE);
-    }
-
-    private void showErrorState(String message) {
-        Log.e(TAG, message);
-        layoutLoading.setVisibility(View.GONE);
-        layoutError.setVisibility(View.VISIBLE);
-        layoutContent.setVisibility(View.GONE);
-        tvErrorMessage.setText(message);
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
-    }
-
-    private void showSuccessState(ReportSnapshot snapshot, boolean showFeedback) {
-        layoutLoading.setVisibility(View.GONE);
-        layoutError.setVisibility(View.GONE);
-        layoutContent.setVisibility(View.VISIBLE);
-
-        tvKpiRevenue.setText(formatMoney(snapshot.revenue));
-        tvKpiOrders.setText(String.valueOf(snapshot.orderCount));
-        tvKpiNearExpiry.setText(snapshot.nearExpiryCount + " lô");
-        tvKpiPromotions.setText(snapshot.activePromoCount + " CT");
-        tvChartCaption.setText("Biểu đồ doanh thu (" + snapshot.rangeLabel + ")");
-
-        tvExpiredCount.setText(snapshot.expiredCancelCount + " lô / " + snapshot.expiredCancelUnits + " SP");
-        tvExpiredValue.setText("Giá trị hủy: " + formatMoney(snapshot.expiredCancelValue));
-
-        bindChart(snapshot.labels, snapshot.values);
-        categoryProfitAdapter.setItems(snapshot.categoryProfits);
-        longestStockAdapter.setItems(snapshot.longestStocks);
-
-        if (showFeedback) {
-            Snackbar.make(layoutContent, "Đã cập nhật báo cáo • " + snapshot.rangeLabel, Snackbar.LENGTH_SHORT).show();
+        List<ReportMetricItem> catItems = new ArrayList<>();
+        JsonArray categories = getArray(revObj, "lai_gop_theo_danh_muc", "theo_danh_muc");
+        if (categories != null) {
+            for (JsonElement el : categories) {
+                if (!el.isJsonObject()) continue;
+                JsonObject item = el.getAsJsonObject();
+                String name = getString(item, "ten_danh_muc", "ten", "name");
+                long rev = getLong(item, "doanh_thu", "tong");
+                long profit = getLong(item, "lai_gop", "loi_nhuan");
+                catItems.add(new ReportMetricItem(name, "Doanh thu: " + formatMoney(rev), formatMoney(profit)));
+            }
         }
+        categoryProfitAdapter.setItems(catItems);
+
+        List<ReportMetricItem> stockItems = new ArrayList<>();
+        JsonArray stocks = getArray(revObj, "hang_ton_lau_nhat", "ton_lau_nhat");
+        if (stocks != null) {
+            for (JsonElement el : stocks) {
+                if (!el.isJsonObject()) continue;
+                JsonObject item = el.getAsJsonObject();
+                String name = getString(item, "ten_san_pham", "ten", "name");
+                String info = getString(item, "mo_ta", "ma_lo");
+                int days = getInt(item, "so_ngay_ton", "so_ngay");
+                stockItems.add(new ReportMetricItem(name, info, days + " ngày"));
+            }
+        }
+        longestStockAdapter.setItems(stockItems);
+    }
+
+    private String shortDate(String iso) {
+        if (iso == null || iso.length() < 10) return "";
+        String ymd = iso.substring(0, 10);
+        String[] parts = ymd.split("-");
+        if (parts.length == 3) {
+            return parts[2] + "/" + parts[1] + "/" + parts[0];
+        }
+        return ymd;
     }
 
     private void bindChart(List<String> labels, List<Float> values) {
@@ -212,9 +263,8 @@ public class ReportsActivity extends AppCompatActivity {
             entries.add(new BarEntry(i, values.get(i)));
         }
 
-        BarDataSet dataSet = new BarDataSet(entries, "Doanh thu (nghìn đ)");
-        dataSet.setColor(Color.parseColor("#2563EB"));
-        dataSet.setValueTextColor(Color.parseColor("#1E293B"));
+        BarDataSet dataSet = new BarDataSet(entries, "Doanh thu");
+        dataSet.setColor(Color.parseColor("#5B4B8C"));
         dataSet.setValueTextSize(10f);
 
         BarData barData = new BarData(dataSet);
@@ -222,8 +272,8 @@ public class ReportsActivity extends AppCompatActivity {
 
         barChartReport.setData(barData);
         barChartReport.setFitBars(true);
-        barChartReport.getAxisLeft().setAxisMinimum(0f);
         barChartReport.getAxisRight().setEnabled(false);
+        barChartReport.getAxisLeft().setAxisMinimum(0f);
 
         Description desc = new Description();
         desc.setText("");
@@ -235,175 +285,106 @@ public class ReportsActivity extends AppCompatActivity {
         xAxis.setDrawGridLines(false);
         xAxis.setValueFormatter(new IndexAxisValueFormatter(labels));
 
-        barChartReport.animateY(450);
+        barChartReport.animateY(400);
         barChartReport.invalidate();
     }
 
-    // Khi có API thật của backend, đổi phần tạo mock này sang repository dùng ApiClient chung của TV4
-    private void loadReportData(String range, boolean showFeedback) {
-        if (pendingLoadRunnable != null) {
-            mainHandler.removeCallbacks(pendingLoadRunnable);
+    private String getString(JsonObject obj, String... keys) {
+        for (String k : keys) {
+            if (obj.has(k) && !obj.get(k).isJsonNull()) {
+                return obj.get(k).getAsString();
+            }
         }
-        showLoadingState();
-
-        pendingLoadRunnable = () -> {
-            if (isFinishing() || isDestroyed()) return;
-            ReportSnapshot mock = buildMockSnapshot(range);
-            showSuccessState(mock, showFeedback);
-        };
-        mainHandler.postDelayed(pendingLoadRunnable, 350L);
+        return "";
     }
 
-    private ReportSnapshot buildMockSnapshot(String range) {
-        List<String> labels = new ArrayList<>();
-        List<Float> values = new ArrayList<>();
-        List<ReportMetricItem> categoryProfits = new ArrayList<>();
-        List<ReportMetricItem> longestStocks = new ArrayList<>();
+    private int getInt(JsonObject obj, String... keys) {
+        return (int) getLong(obj, keys);
+    }
 
-        if (RANGE_7D.equals(range)) {
-            labels.add("T2"); labels.add("T3"); labels.add("T4"); labels.add("T5"); labels.add("T6"); labels.add("T7"); labels.add("CN");
-            values.add(1850f); values.add(2100f); values.add(1920f); values.add(2450f); values.add(2890f); values.add(3600f); values.add(3420f);
-
-            categoryProfits.add(new ReportMetricItem("Mì & Đồ khô", "Doanh thu: 6.900.000 đ", "1.520.000 đ"));
-            categoryProfits.add(new ReportMetricItem("Nước giải khát", "Doanh thu: 5.850.000 đ", "1.340.000 đ"));
-            categoryProfits.add(new ReportMetricItem("Bánh kẹo & Gia vị", "Doanh thu: 5.500.000 đ", "1.180.000 đ"));
-
-            longestStocks.add(new ReportMetricItem("Dầu ăn Tường An 1L (Lô L04)", "Nhập 18/10 • Tồn 46 ngày", "46 ngày"));
-            longestStocks.add(new ReportMetricItem("Nước mắm Nam Ngư (Lô L07)", "Nhập 25/10 • Tồn 39 ngày", "39 ngày"));
-            longestStocks.add(new ReportMetricItem("Sữa đặc Ngôi Sao (Lô L09)", "Nhập 02/11 • Tồn 31 ngày", "31 ngày"));
-
-            return new ReportSnapshot(
-                    "7 ngày qua", 18250000L, 148, 5, 3,
-                    2, 14, 185000L,
-                    labels, values, categoryProfits, longestStocks
-            );
-        } else if (RANGE_30D.equals(range)) {
-            labels.add("Tuần 1"); labels.add("Tuần 2"); labels.add("Tuần 3"); labels.add("Tuần 4");
-            values.add(16400f); values.add(18200f); values.add(17900f); values.add(21300f);
-
-            categoryProfits.add(new ReportMetricItem("Mì & Đồ khô", "Doanh thu: 28.400.000 đ", "6.250.000 đ"));
-            categoryProfits.add(new ReportMetricItem("Nước giải khát", "Doanh thu: 23.900.000 đ", "5.420.000 đ"));
-            categoryProfits.add(new ReportMetricItem("Bánh kẹo & Gia vị", "Doanh thu: 21.500.000 đ", "4.780.000 đ"));
-
-            longestStocks.add(new ReportMetricItem("Dầu ăn Tường An 1L (Lô L04)", "Nhập 18/10 • Tồn 46 ngày", "46 ngày"));
-            longestStocks.add(new ReportMetricItem("Nước mắm Nam Ngư (Lô L07)", "Nhập 25/10 • Tồn 39 ngày", "39 ngày"));
-            longestStocks.add(new ReportMetricItem("Sữa đặc Ngôi Sao (Lô L09)", "Nhập 02/11 • Tồn 31 ngày", "31 ngày"));
-
-            return new ReportSnapshot(
-                    "30 ngày qua", 73800000L, 612, 8, 4,
-                    5, 36, 490000L,
-                    labels, values, categoryProfits, longestStocks
-            );
-        } else {
-            labels.add("8h"); labels.add("11h"); labels.add("14h"); labels.add("17h"); labels.add("20h");
-            values.add(420f); values.add(890f); values.add(640f); values.add(1120f); values.add(780f);
-
-            categoryProfits.add(new ReportMetricItem("Mì & Đồ khô", "Doanh thu: 1.520.000 đ", "340.000 đ"));
-            categoryProfits.add(new ReportMetricItem("Nước giải khát", "Doanh thu: 1.280.000 đ", "295.000 đ"));
-            categoryProfits.add(new ReportMetricItem("Bánh kẹo & Gia vị", "Doanh thu: 1.050.000 đ", "225.000 đ"));
-
-            longestStocks.add(new ReportMetricItem("Dầu ăn Tường An 1L (Lô L04)", "Nhập 18/10 • Tồn 46 ngày", "46 ngày"));
-            longestStocks.add(new ReportMetricItem("Nước mắm Nam Ngư (Lô L07)", "Nhập 25/10 • Tồn 39 ngày", "39 ngày"));
-            longestStocks.add(new ReportMetricItem("Sữa đặc Ngôi Sao (Lô L09)", "Nhập 02/11 • Tồn 31 ngày", "31 ngày"));
-
-            return new ReportSnapshot(
-                    "Hôm nay", 3850000L, 29, 3, 2,
-                    1, 6, 72000L,
-                    labels, values, categoryProfits, longestStocks
-            );
+    private long getLong(JsonObject obj, String... keys) {
+        for (String k : keys) {
+            if (obj.has(k) && !obj.get(k).isJsonNull()) {
+                try {
+                    return new BigDecimal(obj.get(k).getAsString().trim()).longValue();
+                } catch (Exception ignored) {
+                }
+            }
         }
+        return 0L;
+    }
+
+    private JsonArray getArray(JsonObject obj, String... keys) {
+        for (String k : keys) {
+            if (obj.has(k) && obj.get(k).isJsonArray()) {
+                return obj.getAsJsonArray(k);
+            }
+        }
+        return null;
+    }
+
+    private void showLoading() {
+        layoutLoading.setVisibility(View.VISIBLE);
+        layoutError.setVisibility(View.GONE);
+        layoutContent.setVisibility(View.GONE);
+    }
+
+    private void showError(String msg) {
+        layoutLoading.setVisibility(View.GONE);
+        layoutError.setVisibility(View.VISIBLE);
+        layoutContent.setVisibility(View.GONE);
+        tvErrorMessage.setText(msg);
+    }
+
+    private void showContent() {
+        layoutLoading.setVisibility(View.GONE);
+        layoutError.setVisibility(View.GONE);
+        layoutContent.setVisibility(View.VISIBLE);
     }
 
     private String formatMoney(long amount) {
-        return String.format(Locale.getDefault(), "%,d đ", amount).replace(',', '.');
+        return String.format(Locale.US, "%,d đ", amount).replace(',', '.');
     }
 
     @Override
     protected void onDestroy() {
-        if (pendingLoadRunnable != null) {
-            mainHandler.removeCallbacks(pendingLoadRunnable);
-        }
+        if (reportCall != null) reportCall.cancel();
         super.onDestroy();
     }
 
-    private static class ReportSnapshot {
-        final String rangeLabel;
-        final long revenue;
-        final int orderCount;
-        final int nearExpiryCount;
-        final int activePromoCount;
-        final int expiredCancelCount;
-        final int expiredCancelUnits;
-        final long expiredCancelValue;
-        final List<String> labels;
-        final List<Float> values;
-        final List<ReportMetricItem> categoryProfits;
-        final List<ReportMetricItem> longestStocks;
-
-        ReportSnapshot(String rangeLabel,
-                       long revenue,
-                       int orderCount,
-                       int nearExpiryCount,
-                       int activePromoCount,
-                       int expiredCancelCount,
-                       int expiredCancelUnits,
-                       long expiredCancelValue,
-                       List<String> labels,
-                       List<Float> values,
-                       List<ReportMetricItem> categoryProfits,
-                       List<ReportMetricItem> longestStocks) {
-            this.rangeLabel = rangeLabel;
-            this.revenue = revenue;
-            this.orderCount = orderCount;
-            this.nearExpiryCount = nearExpiryCount;
-            this.activePromoCount = activePromoCount;
-            this.expiredCancelCount = expiredCancelCount;
-            this.expiredCancelUnits = expiredCancelUnits;
-            this.expiredCancelValue = expiredCancelValue;
-            this.labels = labels;
-            this.values = values;
-            this.categoryProfits = categoryProfits;
-            this.longestStocks = longestStocks;
-        }
-    }
-
     private static class ReportMetricItem {
-        final String title;
-        final String subtitle;
-        final String trailingValue;
+        final String title, subtitle, value;
 
-        ReportMetricItem(String title, String subtitle, String trailingValue) {
+        ReportMetricItem(String title, String subtitle, String value) {
             this.title = title;
             this.subtitle = subtitle;
-            this.trailingValue = trailingValue;
+            this.value = value;
         }
     }
 
-    private static class ReportMetricAdapter extends RecyclerView.Adapter<ReportMetricAdapter.ViewHolder> {
+    private static class ReportMetricAdapter extends RecyclerView.Adapter<ReportMetricAdapter.VH> {
         private final List<ReportMetricItem> items = new ArrayList<>();
 
-        void setItems(List<ReportMetricItem> newItems) {
+        void setItems(List<ReportMetricItem> list) {
             items.clear();
-            if (newItems != null) {
-                items.addAll(newItems);
-            }
+            if (list != null) items.addAll(list);
             notifyDataSetChanged();
         }
 
         @NonNull
         @Override
-        public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        public VH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
             View v = LayoutInflater.from(parent.getContext())
                     .inflate(R.layout.item_report_metric, parent, false);
-            return new ViewHolder(v);
+            return new VH(v);
         }
 
         @Override
-        public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-            ReportMetricItem item = items.get(position);
-            holder.tvTitle.setText(item.title);
-            holder.tvSubtitle.setText(item.subtitle);
-            holder.tvTrailingValue.setText(item.trailingValue);
+        public void onBindViewHolder(@NonNull VH h, int pos) {
+            ReportMetricItem item = items.get(pos);
+            h.tvTitle.setText(item.title);
+            h.tvSubtitle.setText(item.subtitle);
+            h.tvValue.setText(item.value);
         }
 
         @Override
@@ -411,16 +392,14 @@ public class ReportsActivity extends AppCompatActivity {
             return items.size();
         }
 
-        static class ViewHolder extends RecyclerView.ViewHolder {
-            final TextView tvTitle;
-            final TextView tvSubtitle;
-            final TextView tvTrailingValue;
+        static class VH extends RecyclerView.ViewHolder {
+            TextView tvTitle, tvSubtitle, tvValue;
 
-            ViewHolder(@NonNull View itemView) {
-                super(itemView);
-                tvTitle = itemView.findViewById(R.id.tvMetricTitle);
-                tvSubtitle = itemView.findViewById(R.id.tvMetricSubtitle);
-                tvTrailingValue = itemView.findViewById(R.id.tvMetricValue);
+            VH(@NonNull View v) {
+                super(v);
+                tvTitle = v.findViewById(R.id.tvMetricTitle);
+                tvSubtitle = v.findViewById(R.id.tvMetricSubtitle);
+                tvValue = v.findViewById(R.id.tvMetricValue);
             }
         }
     }

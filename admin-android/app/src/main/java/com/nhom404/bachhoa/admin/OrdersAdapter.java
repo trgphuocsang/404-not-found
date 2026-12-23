@@ -1,5 +1,7 @@
 package com.nhom404.bachhoa.admin;
 
+import android.content.res.ColorStateList;
+import android.graphics.drawable.Drawable;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -47,10 +49,19 @@ public class OrdersAdapter extends RecyclerView.Adapter<OrdersAdapter.OrderViewH
     @Override
     public void onBindViewHolder(@NonNull OrderViewHolder holder, int position) {
         DeliveryOrder order = orders.get(position);
+        String status = order.getStatus() == null ? "" : order.getStatus().trim();
 
         holder.tvOrderCode.setText("Đơn #" + order.getOrderCode());
-        holder.tvOrderStatus.setText(formatOrderStatus(order.getStatus()));
-        holder.tvCustomerInfo.setText("Khách: " + order.getCustomerName() + " • " + order.getCustomerPhone());
+        holder.tvOrderStatus.setText(formatOrderStatus(status));
+        applyStatusStyle(holder.tvOrderStatus, status);
+
+        String customerLine = "Khách: " + order.getCustomerName();
+        String phone = order.getCustomerPhone();
+        if (phone != null && !phone.trim().isEmpty()) {
+            customerLine += " • " + phone.trim();
+        }
+        holder.tvCustomerInfo.setText(customerLine);
+
         holder.tvDeliveryAddress.setText("Địa chỉ: " + order.getAddress());
 
         String shipper = (order.getAssignedShipper() == null || order.getAssignedShipper().trim().isEmpty())
@@ -68,21 +79,29 @@ public class OrdersAdapter extends RecyclerView.Adapter<OrdersAdapter.OrderViewH
             }
         });
 
-        boolean canAssign = !DeliveryOrder.STATUS_DELIVERED.equals(order.getStatus())
-                && !DeliveryOrder.STATUS_CANCELLED.equals(order.getStatus());
-        holder.btnAssignShipper.setEnabled(canAssign);
+        boolean isCompleted = DeliveryOrder.STATUS_DELIVERED.equals(status)
+                || DeliveryOrder.STATUS_CANCELLED.equals(status)
+                || "HOAN_THANH".equals(status);
+
+        holder.btnAssignShipper.setEnabled(!isCompleted);
         holder.btnAssignShipper.setOnClickListener(v -> {
             if (listener != null) {
-                listener.onAssignShipper(order, holder.getBindingAdapterPosition());
+                int adapterPos = holder.getBindingAdapterPosition();
+                listener.onAssignShipper(order, adapterPos != RecyclerView.NO_POSITION ? adapterPos : position);
             }
         });
 
-        String nextStatus = order.getNextWorkflowStatus();
-        holder.btnAdvanceStatus.setText(order.getNextActionLabel());
-        holder.btnAdvanceStatus.setEnabled(nextStatus != null);
+        String nextStatus = isCompleted ? null : order.getNextWorkflowStatus();
+        boolean canAdvance = nextStatus != null;
+        holder.btnAdvanceStatus.setText(isCompleted ? "Hoàn tất" : order.getNextActionLabel());
+        holder.btnAdvanceStatus.setEnabled(canAdvance);
+        holder.btnAdvanceStatus.setBackgroundTintList(
+                ColorStateList.valueOf(canAdvance ? 0xFF5B4B8C : 0xFFD8D2E2));
+        holder.btnAdvanceStatus.setTextColor(canAdvance ? 0xFFFFFFFF : 0xFF6F677D);
         holder.btnAdvanceStatus.setOnClickListener(v -> {
             if (listener != null) {
-                listener.onAdvanceStatus(order, holder.getBindingAdapterPosition());
+                int adapterPos = holder.getBindingAdapterPosition();
+                listener.onAdvanceStatus(order, adapterPos != RecyclerView.NO_POSITION ? adapterPos : position);
             }
         });
     }
@@ -90,6 +109,47 @@ public class OrdersAdapter extends RecyclerView.Adapter<OrdersAdapter.OrderViewH
     @Override
     public int getItemCount() {
         return orders.size();
+    }
+
+    private static void applyStatusStyle(TextView badge, String status) {
+        int bgColor;
+        int textColor;
+        String normalized = status == null ? "" : status.trim();
+
+        switch (normalized) {
+            case DeliveryOrder.STATUS_PENDING:
+                bgColor = 0xFFE9E1F5;
+                textColor = 0xFF5B4B8C;
+                break;
+            case DeliveryOrder.STATUS_CONFIRMED:
+                bgColor = 0xFFD9CEE9;
+                textColor = 0xFF42316E;
+                break;
+            case DeliveryOrder.STATUS_DELIVERING:
+                bgColor = 0xFF5B4B8C;
+                textColor = 0xFFFFFFFF;
+                break;
+            case DeliveryOrder.STATUS_DELIVERED:
+            case "HOAN_THANH":
+                bgColor = 0xFFE6E1EC;
+                textColor = 0xFF4A4458;
+                break;
+            case DeliveryOrder.STATUS_CANCELLED:
+                bgColor = 0xFFF2E6EC;
+                textColor = 0xFF6B3A4E;
+                break;
+            default:
+                bgColor = 0xFFE9E1F5;
+                textColor = 0xFF4A4458;
+                break;
+        }
+
+        if (badge.getBackground() != null) {
+            Drawable bg = badge.getBackground().mutate();
+            bg.setTint(bgColor);
+            badge.setBackground(bg);
+        }
+        badge.setTextColor(textColor);
     }
 
     public static String formatOrderStatus(String status) {
@@ -106,6 +166,8 @@ public class OrdersAdapter extends RecyclerView.Adapter<OrdersAdapter.OrderViewH
                 return "ĐANG GIAO";
             case DeliveryOrder.STATUS_DELIVERED:
                 return "ĐÃ GIAO";
+            case "HOAN_THANH":
+                return "HOÀN THÀNH";
             case DeliveryOrder.STATUS_CANCELLED:
                 return "ĐÃ HỦY";
             default:

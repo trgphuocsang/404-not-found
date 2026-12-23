@@ -1,5 +1,6 @@
 package com.nhom404.bachhoa.admin;
 
+import android.graphics.Color;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -9,8 +10,10 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
+import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class PromotionsAdapter extends RecyclerView.Adapter<PromotionsAdapter.ViewHolder> {
 
@@ -21,6 +24,7 @@ public class PromotionsAdapter extends RecyclerView.Adapter<PromotionsAdapter.Vi
 
     private final List<Promotion> items = new ArrayList<>();
     private final OnPromotionAction listener;
+    private final NumberFormat currency = NumberFormat.getInstance(new Locale("vi", "VN"));
 
     public PromotionsAdapter(OnPromotionAction listener) {
         this.listener = listener;
@@ -45,18 +49,40 @@ public class PromotionsAdapter extends RecyclerView.Adapter<PromotionsAdapter.Vi
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Promotion p = items.get(position);
-        holder.tvName.setText(p.getName() + " (-" + p.getDiscountPercent() + "%)");
 
-        String batchInfo = (p.getBatchId() != null && !p.getBatchId().isEmpty())
+        int value = p.getDiscountPercent();
+        String discountLabel;
+        if (value <= 0) {
+            discountLabel = "";
+        } else if (value <= 100) {
+            discountLabel = " (-" + value + "%)";
+        } else {
+            discountLabel = " (-" + currency.format(value) + "đ)";
+        }
+        holder.tvName.setText(p.getName() + discountLabel);
+
+        String sp = (p.getProductName() == null || p.getProductName().isEmpty())
+                ? "Toàn đơn hàng"
+                : p.getProductName();
+        String batch = (p.getBatchId() != null && !p.getBatchId().isEmpty())
                 ? " | Lô: " + p.getBatchId()
                 : "";
-        holder.tvTarget.setText("SP: " + p.getProductName() + batchInfo + " | Lý do: " + p.getReason());
+        holder.tvTarget.setText("SP: " + sp + batch + " | Lý do: " + p.getReason());
 
         String status = p.isActive() ? "Đang áp dụng" : "Đã kết thúc";
         holder.tvDate.setText(p.getStartDate() + " -> " + p.getEndDate() + " | " + status);
 
-        holder.btnEdit.setEnabled(p.isActive());
-        holder.btnEnd.setEnabled(p.isActive());
+        if (p.isActive()) {
+            holder.itemView.setBackgroundColor(Color.parseColor("#FFFFFF"));
+            holder.tvName.setTextColor(Color.parseColor("#111111"));
+            holder.btnEdit.setEnabled(true);
+            holder.btnEnd.setEnabled(true);
+        } else {
+            holder.itemView.setBackgroundColor(Color.parseColor("#F3F4F6"));
+            holder.tvName.setTextColor(Color.parseColor("#6B7280"));
+            holder.btnEdit.setEnabled(false);
+            holder.btnEnd.setEnabled(false);
+        }
 
         holder.btnEdit.setOnClickListener(v -> listener.onEdit(p));
         holder.btnEnd.setOnClickListener(v -> listener.onEnd(p));

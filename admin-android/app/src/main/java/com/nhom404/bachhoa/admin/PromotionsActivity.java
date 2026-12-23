@@ -21,6 +21,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.snackbar.Snackbar;
+import com.nhom404.bachhoa.admin.network.ApiClient;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -61,7 +62,7 @@ public class PromotionsActivity extends AppCompatActivity implements PromotionsA
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_promotions);
 
-        repository = new MockPromotionRepository();
+        repository = new ApiPromotionRepository(ApiClient.getApiService(this));
 
         layoutLoading = findViewById(R.id.layoutLoading);
         layoutState = findViewById(R.id.layoutEmpty);
@@ -206,7 +207,7 @@ public class PromotionsActivity extends AppCompatActivity implements PromotionsA
                     edtProduct.setText(chosen.getProductName());
                     edtBatch.setText(chosen.getBatchId());
                     edtEnd.setText(chosen.getExpiryDate());
-                    spReason.setSelection(0); // CAN_HAN
+                    spReason.setSelection(0);
                     if (TextUtils.isEmpty(edtName.getText().toString().trim())) {
                         edtName.setText("KM cận hạn - " + chosen.getProductName());
                     }

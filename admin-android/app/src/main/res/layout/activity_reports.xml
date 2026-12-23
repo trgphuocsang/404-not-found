@@ -5,8 +5,10 @@
     android:id="@+id/reportsRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F5F7FB"
-    android:padding="16dp">
+    android:background="#F5F2F8"
+    android:paddingHorizontal="14dp"
+    android:paddingTop="12dp"
+    android:paddingBottom="12dp">
 
     <!-- Header -->
     <LinearLayout
@@ -19,42 +21,58 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
-        <Button
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btnBackReport"
+            style="?attr/materialButtonOutlinedStyle"
             android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:backgroundTint="#E2E8F0"
+            android:layout_height="38dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
             android:minHeight="0dp"
+            android:paddingHorizontal="12dp"
             android:text="Quay lại"
             android:textAllCaps="false"
-            android:textColor="#1E293B"
-            android:textSize="13sp" />
+            android:textColor="#5B4B8C"
+            android:textSize="13sp"
+            app:backgroundTint="#FFFFFF"
+            app:cornerRadius="19dp"
+            app:shapeAppearanceOverlay="@null"
+            app:strokeColor="#C8BBE0" />
 
         <TextView
             android:id="@+id/tvReportTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
+            android:layout_marginHorizontal="10dp"
             android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
             android:text="BÁO CÁO"
-            android:textColor="#1E3A8A"
-            android:textSize="22sp"
+            android:textColor="#2A2238"
+            android:textSize="19sp"
             android:textStyle="bold" />
 
-        <Button
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btnRefreshReport"
             android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:backgroundTint="#2563EB"
+            android:layout_height="38dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
             android:minHeight="0dp"
+            android:paddingHorizontal="14dp"
             android:text="Làm mới"
             android:textAllCaps="false"
             android:textColor="#FFFFFF"
-            android:textSize="13sp" />
+            android:textSize="13sp"
+            app:backgroundTint="#5B4B8C"
+            app:cornerRadius="19dp"
+            app:shapeAppearanceOverlay="@null" />
 
     </LinearLayout>
 
-    <!-- Bộ lọc khoảng thời gian -->
+    <!-- Bộ lọc khoảng tgian -->
     <HorizontalScrollView
         android:id="@+id/scrollFilters"
         android:layout_width="0dp"
@@ -70,45 +88,67 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal">
 
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnRangeToday"
                 android:layout_width="wrap_content"
                 android:layout_height="36dp"
                 android:layout_marginEnd="8dp"
-                android:backgroundTint="#2563EB"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
                 android:minHeight="0dp"
+                android:paddingHorizontal="16dp"
                 android:text="Hôm nay"
                 android:textAllCaps="false"
                 android:textColor="#FFFFFF"
-                android:textSize="12sp" />
+                android:textSize="12.5sp"
+                app:backgroundTint="#5B4B8C"
+                app:cornerRadius="18dp"
+                app:shapeAppearanceOverlay="@null" />
 
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnRange7Days"
+                style="?attr/materialButtonOutlinedStyle"
                 android:layout_width="wrap_content"
                 android:layout_height="36dp"
                 android:layout_marginEnd="8dp"
-                android:backgroundTint="#CBD5E1"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
                 android:minHeight="0dp"
+                android:paddingHorizontal="16dp"
                 android:text="7 ngày"
                 android:textAllCaps="false"
-                android:textColor="#1E293B"
-                android:textSize="12sp" />
+                android:textColor="#3B2B68"
+                android:textSize="12.5sp"
+                app:backgroundTint="#FFFFFF"
+                app:cornerRadius="18dp"
+                app:shapeAppearanceOverlay="@null"
+                app:strokeColor="#C8BBE0" />
 
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnRange30Days"
+                style="?attr/materialButtonOutlinedStyle"
                 android:layout_width="wrap_content"
                 android:layout_height="36dp"
-                android:backgroundTint="#CBD5E1"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
                 android:minHeight="0dp"
+                android:paddingHorizontal="16dp"
                 android:text="30 ngày"
                 android:textAllCaps="false"
-                android:textColor="#1E293B"
-                android:textSize="12sp" />
+                android:textColor="#3B2B68"
+                android:textSize="12.5sp"
+                app:backgroundTint="#FFFFFF"
+                app:cornerRadius="18dp"
+                app:shapeAppearanceOverlay="@null"
+                app:strokeColor="#C8BBE0" />
 
         </LinearLayout>
     </HorizontalScrollView>
 
-    <!-- Trạng thái Đang tải -->
+    <!-- Trạng thái đang tải -->
     <LinearLayout
         android:id="@+id/layoutReportLoading"
         android:layout_width="0dp"
@@ -123,14 +163,15 @@
 
         <ProgressBar
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content" />
+            android:layout_height="wrap_content"
+            android:indeterminateTint="#5B4B8C" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:text="Đang tải dữ liệu báo cáo..."
-            android:textColor="#475569"
+            android:textColor="#5E566E"
             android:textSize="14sp" />
 
     </LinearLayout>
@@ -158,20 +199,24 @@
             android:textColor="#DC2626"
             android:textSize="14sp" />
 
-        <Button
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btnRetryReport"
             android:layout_width="wrap_content"
             android:layout_height="40dp"
             android:layout_marginTop="12dp"
-            android:backgroundTint="#2563EB"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
             android:minHeight="0dp"
+            android:paddingHorizontal="16dp"
             android:text="Thử lại"
             android:textAllCaps="false"
-            android:textColor="#FFFFFF" />
+            android:textColor="#FFFFFF"
+            app:backgroundTint="#5B4B8C"
+            app:cornerRadius="12dp" />
 
     </LinearLayout>
 
-    <!-- Nội dung báo cáo (Thành công) -->
+    <!-- ND báo cáo (thành công) -->
     <androidx.core.widget.NestedScrollView
         android:id="@+id/layoutReportContent"
         android:layout_width="0dp"
@@ -189,21 +234,22 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <!-- 4 chỉ tiêu KPI -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:baselineAligned="false"
                 android:orientation="horizontal">
 
-                <androidx.cardview.widget.CardView
+                <com.google.android.material.card.MaterialCardView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="6dp"
                     android:layout_weight="1"
                     app:cardBackgroundColor="#FFFFFF"
                     app:cardCornerRadius="12dp"
-                    app:cardElevation="2dp">
+                    app:cardElevation="0dp"
+                    app:strokeColor="#E3DAEE"
+                    app:strokeWidth="1dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -215,7 +261,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Doanh thu"
-                            android:textColor="#64748B"
+                            android:textColor="#5E566E"
                             android:textSize="12sp" />
 
                         <TextView
@@ -224,21 +270,23 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:text="0 đ"
-                            android:textColor="#1E3A8A"
+                            android:textColor="#3B2B68"
                             android:textSize="16sp"
                             android:textStyle="bold" />
 
                     </LinearLayout>
-                </androidx.cardview.widget.CardView>
+                </com.google.android.material.card.MaterialCardView>
 
-                <androidx.cardview.widget.CardView
+                <com.google.android.material.card.MaterialCardView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
                     android:layout_weight="1"
                     app:cardBackgroundColor="#FFFFFF"
                     app:cardCornerRadius="12dp"
-                    app:cardElevation="2dp">
+                    app:cardElevation="0dp"
+                    app:strokeColor="#E3DAEE"
+                    app:strokeWidth="1dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -250,7 +298,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Số đơn hàng"
-                            android:textColor="#64748B"
+                            android:textColor="#5E566E"
                             android:textSize="12sp" />
 
                         <TextView
@@ -259,12 +307,12 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:text="0"
-                            android:textColor="#0F172A"
+                            android:textColor="#2A2238"
                             android:textSize="16sp"
                             android:textStyle="bold" />
 
                     </LinearLayout>
-                </androidx.cardview.widget.CardView>
+                </com.google.android.material.card.MaterialCardView>
 
             </LinearLayout>
 
@@ -275,14 +323,16 @@
                 android:baselineAligned="false"
                 android:orientation="horizontal">
 
-                <androidx.cardview.widget.CardView
+                <com.google.android.material.card.MaterialCardView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="6dp"
                     android:layout_weight="1"
                     app:cardBackgroundColor="#FFFFFF"
                     app:cardCornerRadius="12dp"
-                    app:cardElevation="2dp">
+                    app:cardElevation="0dp"
+                    app:strokeColor="#E3DAEE"
+                    app:strokeWidth="1dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -294,7 +344,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Hàng cận hạn"
-                            android:textColor="#64748B"
+                            android:textColor="#5E566E"
                             android:textSize="12sp" />
 
                         <TextView
@@ -303,21 +353,23 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:text="0 lô"
-                            android:textColor="#D97706"
+                            android:textColor="#C26D1F"
                             android:textSize="16sp"
                             android:textStyle="bold" />
 
                     </LinearLayout>
-                </androidx.cardview.widget.CardView>
+                </com.google.android.material.card.MaterialCardView>
 
-                <androidx.cardview.widget.CardView
+                <com.google.android.material.card.MaterialCardView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
                     android:layout_weight="1"
                     app:cardBackgroundColor="#FFFFFF"
                     app:cardCornerRadius="12dp"
-                    app:cardElevation="2dp">
+                    app:cardElevation="0dp"
+                    app:strokeColor="#E3DAEE"
+                    app:strokeWidth="1dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -329,7 +381,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="KM đang chạy"
-                            android:textColor="#64748B"
+                            android:textColor="#5E566E"
                             android:textSize="12sp" />
 
                         <TextView
@@ -338,23 +390,25 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:text="0 CT"
-                            android:textColor="#15803D"
+                            android:textColor="#2E6F4E"
                             android:textSize="16sp"
                             android:textStyle="bold" />
 
                     </LinearLayout>
-                </androidx.cardview.widget.CardView>
+                </com.google.android.material.card.MaterialCardView>
 
             </LinearLayout>
 
-            <!-- Biểu đồ doanh thu MPAndroidChart -->
-            <androidx.cardview.widget.CardView
+            <!-- Biểu đồ doanh thu -->
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
                 app:cardBackgroundColor="#FFFFFF"
                 app:cardCornerRadius="14dp"
-                app:cardElevation="2dp">
+                app:cardElevation="0dp"
+                app:strokeColor="#E3DAEE"
+                app:strokeWidth="1dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -367,7 +421,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Biểu đồ doanh thu theo mốc"
-                        android:textColor="#1E293B"
+                        android:textColor="#2A2238"
                         android:textSize="15sp"
                         android:textStyle="bold" />
 
@@ -378,7 +432,7 @@
                         android:layout_marginTop="8dp" />
 
                 </LinearLayout>
-            </androidx.cardview.widget.CardView>
+            </com.google.android.material.card.MaterialCardView>
 
             <!-- Lãi gộp theo danh mục -->
             <TextView
@@ -386,7 +440,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
                 android:text="Lãi gộp theo danh mục"
-                android:textColor="#1E293B"
+                android:textColor="#2A2238"
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
@@ -403,7 +457,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
                 android:text="Hàng tồn lâu nhất"
-                android:textColor="#1E293B"
+                android:textColor="#2A2238"
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
@@ -420,17 +474,19 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
                 android:text="Hàng hủy do hết hạn"
-                android:textColor="#1E293B"
+                android:textColor="#2A2238"
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
-            <androidx.cardview.widget.CardView
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 app:cardBackgroundColor="#FFFFFF"
                 app:cardCornerRadius="12dp"
-                app:cardElevation="2dp">
+                app:cardElevation="0dp"
+                app:strokeColor="#E3DAEE"
+                app:strokeWidth="1dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -442,7 +498,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Tổng lô &amp; sản phẩm hủy do hết hạn"
-                        android:textColor="#64748B"
+                        android:textColor="#5E566E"
                         android:textSize="12sp" />
 
                     <TextView
@@ -461,11 +517,11 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:text="Giá trị hủy: 0 đ"
-                        android:textColor="#334155"
+                        android:textColor="#4D465A"
                         android:textSize="13sp" />
 
                 </LinearLayout>
-            </androidx.cardview.widget.CardView>
+            </com.google.android.material.card.MaterialCardView>
 
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>

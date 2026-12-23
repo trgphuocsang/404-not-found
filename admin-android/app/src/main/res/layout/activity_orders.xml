@@ -4,13 +4,14 @@
     android:id="@+id/ordersRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="#F5F2F8"
     android:orientation="vertical"
-    android:paddingStart="16dp"
-    android:paddingEnd="16dp"
-    android:paddingTop="14dp"
+    android:paddingStart="14dp"
+    android:paddingEnd="14dp"
+    android:paddingTop="12dp"
     android:paddingBottom="12dp">
 
-    <!-- Header đồng nhất bố cục với Báo cáo, giữ màu gốc của Xử lý đơn giao -->
+    <!-- header -->
     <LinearLayout
         android:id="@+id/layoutOrdersHeader"
         android:layout_width="match_parent"
@@ -20,50 +21,56 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnBackOrders"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            style="?attr/materialButtonOutlinedStyle"
             android:layout_width="wrap_content"
-            android:layout_height="40dp"
+            android:layout_height="38dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
             android:minWidth="0dp"
             android:minHeight="0dp"
             android:paddingStart="12dp"
             android:paddingEnd="12dp"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
             android:text="Quay lại"
             android:textAllCaps="false"
+            android:textColor="#5B4B8C"
             android:textSize="13sp"
-            app:cornerRadius="20dp" />
+            app:backgroundTint="#FFFFFF"
+            app:cornerRadius="19dp"
+            app:strokeColor="#C8BBE0" />
 
         <TextView
             android:id="@+id/tvOrdersTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
-            android:layout_marginEnd="12dp"
+            android:layout_marginStart="10dp"
+            android:layout_marginEnd="10dp"
             android:layout_weight="1"
-            android:maxLines="1"
             android:ellipsize="end"
-            android:text="XỬ LÝ ĐƠN GIAO"
+            android:maxLines="1"
+            android:text="ĐƠN GIAO"
+            android:textColor="#2A2238"
             android:textSize="19sp"
             android:textStyle="bold" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnRefreshOrders"
             android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:minWidth="0dp"
-            android:minHeight="0dp"
-            android:paddingStart="14dp"
-            android:paddingEnd="14dp"
+            android:layout_height="38dp"
             android:insetTop="0dp"
             android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
             android:text="Tải lại"
             android:textAllCaps="false"
+            android:textColor="#FFFFFF"
             android:textSize="13sp"
-            app:cornerRadius="20dp" />
+            app:backgroundTint="#5B4B8C"
+            app:cornerRadius="19dp" />
     </LinearLayout>
 
-    <!-- trạng thái 1: đang tải -->
+    <!-- trạng thái: đang tải -->
     <LinearLayout
         android:id="@+id/layoutLoading"
         android:layout_width="match_parent"
@@ -77,16 +84,19 @@
         <ProgressBar
             android:id="@+id/progressOrders"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content" />
+            android:layout_height="wrap_content"
+            android:indeterminateTint="#5B4B8C" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Đang tải danh sách đơn giao…" />
+            android:text="Đang tải danh sách đơn giao…"
+            android:textColor="#5E566E"
+            android:textSize="14sp" />
     </LinearLayout>
 
-    <!-- trạng thái 2: lỗi mạng / ds trống -->
+    <!-- trạng thái: lỗi mạng / ds trống -->
     <LinearLayout
         android:id="@+id/layoutErrorOrEmpty"
         android:layout_width="match_parent"
@@ -103,17 +113,27 @@
             android:layout_height="wrap_content"
             android:gravity="center"
             android:text="Không tải được danh sách đơn giao"
+            android:textColor="#4D465A"
             android:textSize="15sp" />
 
-        <Button
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btnRetryOrders"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="40dp"
             android:layout_marginTop="12dp"
-            android:text="Thử lại" />
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minHeight="0dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:text="Thử lại"
+            android:textAllCaps="false"
+            android:textColor="#FFFFFF"
+            app:backgroundTint="#5B4B8C"
+            app:cornerRadius="12dp" />
     </LinearLayout>
 
-    <!-- trạng thái 3: xong (DS đơn giao) -->
+    <!-- trạng thái: xong (ds đơn giao) -->
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rvOrders"
         android:layout_width="match_parent"
