@@ -22,9 +22,6 @@ import java.util.Map;
 public class PosProductAdapter extends RecyclerView.Adapter<PosProductAdapter.ViewHolder> {
 
     private static final String TAG = "Nhom404_PosImg";
-    private static final String SUPABASE_BASE_URL = "https://feigopbyoinarxpnvk.supabase.co/";
-    private static final String SUPABASE_PUBLIC_PREFIX =
-            SUPABASE_BASE_URL + "storage/v1/object/public/san-pham/";
 
     public interface ProductActionListener {
         void onAdd(PosProduct product);
@@ -81,7 +78,7 @@ public class PosProductAdapter extends RecyclerView.Adapter<PosProductAdapter.Vi
                     .centerCrop()
                     .into(holder.imgProduct);
         } else {
-            Log.w(TAG, "product=" + name + " -> imageUrl rỗng");
+            Log.w(TAG, "product=" + name + " -> imageUrl rỗng hoặc không hợp lệ: " + rawUrl);
             holder.imgProduct.setImageResource(android.R.drawable.ic_menu_gallery);
         }
 
@@ -141,15 +138,7 @@ public class PosProductAdapter extends RecyclerView.Adapter<PosProductAdapter.Vi
         if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
             return trimmed;
         }
-
-        String clean = trimmed.replaceFirst("^/+", "");
-        if (clean.startsWith("storage/v1/object/public/")) {
-            return SUPABASE_BASE_URL + clean;
-        }
-        if (clean.startsWith("san-pham/")) {
-            return SUPABASE_BASE_URL + "storage/v1/object/public/" + clean;
-        }
-        return SUPABASE_PUBLIC_PREFIX + clean;
+        return null;
     }
 
     private String formatPrice(long price) {
