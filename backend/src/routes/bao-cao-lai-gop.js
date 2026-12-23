@@ -2,23 +2,9 @@ const express = require("express");
 const pool = require("../db");
 const { httpError } = require("../middleware/errorHandler");
 const { xacThuc, phanQuyen } = require("../middleware/auth");
+const { docKhoangThoiGian } = require("../utils/dateRange");
 
 const router = express.Router();
-
-function docKhoangThoiGian(tuRaw, denRaw, soNgayMacDinh = 30) {
-    const den = denRaw ? new Date(`${String(denRaw).trim()}T23:59:59.999Z`) : new Date();
-    const tu = tuRaw
-        ? new Date(`${String(tuRaw).trim()}T00:00:00.000Z`)
-        : new Date(den.getTime() - soNgayMacDinh * 86400000);
-
-    if (Number.isNaN(tu.getTime()) || Number.isNaN(den.getTime())) {
-        throw httpError(400, "Định dạng ngày tu/den không hợp lệ (dùng YYYY-MM-DD)");
-    }
-    if (tu > den) {
-        throw httpError(400, "Ngày bắt đầu (tu) phải nhỏ hơn hoặc bằng ngày kết thúc (den)");
-    }
-    return { tu: tu.toISOString(), den: den.toISOString() };
-}
 
 // ---------- BÁO CÁO LÃI GỘP THEO LÔ: GET /bao-cao/lai-gop?tu=YYYY-MM-DD&den=YYYY-MM-DD ----------
 // Lãi gộp = Doanh thu − Giá vốn theo từng lô đã xuất (từ bảng chi_tiet_don_lo).
@@ -29,7 +15,7 @@ router.get(
     phanQuyen("CHU_CUA_HANG", "NHAN_VIEN_BAN_HANG"),
     async (req, res, next) => {
         try {
-            const { tu, den } = docKhoangThoiGian(req.query.tu, req.query.den);
+            const { tu, den } = docKhoangThoiGian(req.query);
 
             const [tongDonRes, tongChiTietRes, theoDanhMucRes, theoSanPhamRes] = await Promise.all([
                 pool.query(
