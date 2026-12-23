@@ -13,3 +13,6 @@
 - Cài thử lên thiết bị thật (Samsung Galaxy S10+) bằng adb install -r.
 
 - Verified: flutter analyze passed on feature/tv3-client.
+
+## Kiem thu man hinh chon & loc ngan hang
+- Kiem tra tim kiem ngan hang theo ten/viet tat khong phan biet hoa thuong.
