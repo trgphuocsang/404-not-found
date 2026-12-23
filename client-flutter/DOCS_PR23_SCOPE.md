@@ -11,3 +11,5 @@
 - Chạy flutter analyze và xử lý hết lỗi biên dịch.
 - Xác nhận git status không dính file APK hoặc thư mục build/.
 - Cài thử lên thiết bị thật (Samsung Galaxy S10+) bằng adb install -r.
+
+- Verified: flutter analyze passed on feature/tv3-client.
