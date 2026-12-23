@@ -626,7 +626,7 @@ class _AddCreditCardScreenState extends State<AddCreditCardScreen> {
                       height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     ),
-                  ),
+                  )
                 : null,
             onChanged: (_) => _updateForm(() {}),
           ),

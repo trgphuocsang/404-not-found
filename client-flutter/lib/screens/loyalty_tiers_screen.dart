@@ -143,7 +143,7 @@ class _LoyaltyTiersScreenState extends State<LoyaltyTiersScreen> {
     }
     final note = (order['ghi_chu'] ?? order['ghiChu'] ?? '').toString();
     final match = RegExp(
-      '\\[' + RegExp.escape(metadataKey) + r'=([^\]]+)\]',
+      '\\[${RegExp.escape(metadataKey)}=([^\\]]+)\\]',
     ).firstMatch(note);
     return match == null ? 0 : (_parseAmount(match.group(1)) ?? 0);
   }
