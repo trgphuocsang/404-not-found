@@ -31,3 +31,6 @@
 
 ## Trai nghiem danh gia ung dung
 - Kiem tra bottom sheet danh gia hien thi dung va dong an toan.
+
+## Hang thanh vien (Loyalty Tiers)
+- Da xu ly canh bao string interpolation va kiem tra hien thi moc diem.
