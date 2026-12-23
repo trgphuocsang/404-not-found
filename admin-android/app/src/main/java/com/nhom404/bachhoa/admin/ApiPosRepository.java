@@ -80,7 +80,9 @@ public class ApiPosRepository implements PosRepository {
     }
 
     @Override
-    public void checkoutCart(List<InvoiceResult.LineItem> items, PosCallback<InvoiceResult> callback) {
+    public void checkoutCart(List<InvoiceResult.LineItem> items,
+                             String phuongThucThanhToan,
+                             PosCallback<InvoiceResult> callback) {
         if (items == null || items.isEmpty()) {
             callback.onError("Giỏ hàng trống");
             return;
@@ -100,7 +102,9 @@ public class ApiPosRepository implements PosRepository {
         }
 
         PosOrderRequest request = new PosOrderRequest();
-        request.phuongThucThanhToan = "TIEN_MAT";
+        request.phuongThucThanhToan = (phuongThucThanhToan == null || phuongThucThanhToan.trim().isEmpty())
+                ? "TIEN_MAT"
+                : phuongThucThanhToan.trim();
         request.items = reqItems;
 
         apiService.createPosOrder(request).enqueue(new Callback<OrderDetailResponse>() {

@@ -30,6 +30,10 @@ public class PromotionsActivity extends AppCompatActivity implements PromotionsA
 
     private static final String TAG = "Nhom404_Promotions";
     private static final String STATE_DIALOG_OPEN = "state_dialog_open";
+    private static final String STATE_EDIT_ID = "state_edit_id";
+    private static final String STATE_EDIT_ACTIVE = "state_edit_active";
+    private static final String STATE_DISCOUNT_TYPE = "state_discount_type";
+    private static final String STATE_PRODUCT_ID = "state_product_id";
     private static final String STATE_NAME = "state_name";
     private static final String STATE_DISCOUNT = "state_discount";
     private static final String STATE_PRODUCT = "state_product";
@@ -54,6 +58,10 @@ public class PromotionsActivity extends AppCompatActivity implements PromotionsA
     private RecyclerView rvPromotions;
 
     private AlertDialog currentDialog;
+    private String activeEditId;
+    private boolean activeEditActive = true;
+    private String activeDiscountType = "PHAN_TRAM";
+    private String activeProductId = "";
     private EditText activeEdtName, activeEdtDiscount, activeEdtProduct, activeEdtBatch, activeEdtStart, activeEdtEnd;
     private Spinner activeSpReason;
 
@@ -162,7 +170,28 @@ public class PromotionsActivity extends AppCompatActivity implements PromotionsA
         }
         spNear.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, nearLabels));
         spReason.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, reasons));
-        if (editing != null) {
+
+        boolean isEditing = editing != null;
+        if (restoredState != null) {
+            activeEditId = restoredState.getString(STATE_EDIT_ID, null);
+            activeEditActive = restoredState.getBoolean(STATE_EDIT_ACTIVE, true);
+            activeDiscountType = restoredState.getString(STATE_DISCOUNT_TYPE, "PHAN_TRAM");
+            activeProductId = restoredState.getString(STATE_PRODUCT_ID, "");
+            isEditing = activeEditId != null;
+
+            edtName.setText(restoredState.getString(STATE_NAME, ""));
+            edtDiscount.setText(restoredState.getString(STATE_DISCOUNT, ""));
+            edtProduct.setText(restoredState.getString(STATE_PRODUCT, ""));
+            edtBatch.setText(restoredState.getString(STATE_BATCH, ""));
+            spReason.setSelection(restoredState.getInt(STATE_REASON_POS, 0));
+            edtStart.setText(restoredState.getString(STATE_START, "2026-12-23"));
+            edtEnd.setText(restoredState.getString(STATE_END, "2026-12-30"));
+        } else if (editing != null) {
+            activeEditId = editing.getId();
+            activeEditActive = editing.isActive();
+            activeDiscountType = editing.getDiscountType() != null ? editing.getDiscountType() : "PHAN_TRAM";
+            activeProductId = editing.getProductId() != null ? editing.getProductId() : "";
+
             edtName.setText(editing.getName());
             edtDiscount.setText(String.valueOf(editing.getDiscountPercent()));
             edtProduct.setText(editing.getProductName());
@@ -176,21 +205,18 @@ public class PromotionsActivity extends AppCompatActivity implements PromotionsA
                 }
             }
         } else {
-            edtStart.setText("2026-11-30");
-            edtEnd.setText("2026-12-07");
+            activeEditId = null;
+            activeEditActive = true;
+            activeDiscountType = "PHAN_TRAM";
+            activeProductId = "";
+            edtStart.setText("2026-12-23");
+            edtEnd.setText("2026-12-30");
         }
 
-        if (restoredState != null) {
-            edtName.setText(restoredState.getString(STATE_NAME, ""));
-            edtDiscount.setText(restoredState.getString(STATE_DISCOUNT, ""));
-            edtProduct.setText(restoredState.getString(STATE_PRODUCT, ""));
-            edtBatch.setText(restoredState.getString(STATE_BATCH, ""));
-            spReason.setSelection(restoredState.getInt(STATE_REASON_POS, 0));
-            edtStart.setText(restoredState.getString(STATE_START, "2026-11-30"));
-            edtEnd.setText(restoredState.getString(STATE_END, "2026-12-07"));
-        }
-
-        final String[] selectedProductId = {editing != null ? editing.getProductId() : ""};
+        final String editId = activeEditId;
+        final boolean editActive = activeEditActive;
+        final String discountType = activeDiscountType;
+        final String[] selectedProductId = {activeProductId};
 
         spNear.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             boolean first = true;
@@ -204,6 +230,7 @@ public class PromotionsActivity extends AppCompatActivity implements PromotionsA
                 if (position > 0 && position <= nearExpiryBatches.size()) {
                     Promotion.NearExpiryBatch chosen = nearExpiryBatches.get(position - 1);
                     selectedProductId[0] = chosen.getProductId();
+                    activeProductId = chosen.getProductId();
                     edtProduct.setText(chosen.getProductName());
                     edtBatch.setText(chosen.getBatchId());
                     edtEnd.setText(chosen.getExpiryDate());
@@ -222,13 +249,14 @@ public class PromotionsActivity extends AppCompatActivity implements PromotionsA
         });
 
         currentDialog = new AlertDialog.Builder(this)
-                .setTitle(editing == null ? "Tạo khuyến mãi" : "Sửa khuyến mãi")
+                .setTitle(!isEditing ? "Tạo khuyến mãi" : "Sửa khuyến mãi")
                 .setView(view)
                 .setPositiveButton("Lưu", null)
-                .setNegativeButton("Hủy", (d, w) -> currentDialog = null)
-                .setOnDismissListener(d -> currentDialog = null)
+                .setNegativeButton("Hủy", (d, w) -> clearDialogState())
+                .setOnDismissListener(d -> clearDialogState())
                 .create();
 
+        final boolean finalIsEditing = isEditing;
         currentDialog.setOnShowListener(d -> currentDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             String name = edtName.getText().toString().trim();
             String discountStr = edtDiscount.getText().toString().trim();
@@ -246,14 +274,19 @@ public class PromotionsActivity extends AppCompatActivity implements PromotionsA
                 edtDiscount.setError("Nhập % giảm");
                 return;
             }
+
             int discount;
             try {
                 discount = Integer.parseInt(discountStr);
             } catch (NumberFormatException e) {
-                edtDiscount.setError("% giảm không hợp lệ");
+                edtDiscount.setError("Giá trị giảm không hợp lệ");
                 return;
             }
-            if (discount < 1 || discount > 90) {
+            if (discount <= 0) {
+                edtDiscount.setError("Giá trị giảm phải lớn hơn 0");
+                return;
+            }
+            if ("PHAN_TRAM".equals(discountType) && discount > 90) {
                 edtDiscount.setError("% giảm từ 1 đến 90");
                 return;
             }
@@ -266,49 +299,58 @@ public class PromotionsActivity extends AppCompatActivity implements PromotionsA
                 return;
             }
 
-            if (editing == null) {
+            if (!finalIsEditing) {
                 Promotion created = new Promotion(
-                        null, name, discount, selectedProductId[0], productName,
+                        null, name, "PHAN_TRAM", discount, selectedProductId[0], productName,
                         batchId.isEmpty() ? null : batchId, reason, start, end, true
                 );
                 repository.createPromotion(created, new PromotionCallback<Promotion>() {
                     @Override
                     public void onSuccess(Promotion data) {
+                        if (isFinishing() || isDestroyed()) return;
+                        if (currentDialog != null) currentDialog.dismiss();
                         Snackbar.make(rvPromotions, "Đã tạo khuyến mãi " + data.getName(), Snackbar.LENGTH_SHORT).show();
                         loadPromotions();
                     }
 
                     @Override
                     public void onError(String message) {
+                        if (isFinishing() || isDestroyed()) return;
                         Toast.makeText(PromotionsActivity.this, "Lỗi: " + message, Toast.LENGTH_SHORT).show();
                     }
                 });
             } else {
-                editing.setName(name);
-                editing.setDiscountPercent(discount);
-                editing.setProductName(productName);
-                editing.setBatchId(batchId.isEmpty() ? null : batchId);
-                editing.setReason(reason);
-                editing.setStartDate(start);
-                editing.setEndDate(end);
-
-                repository.updatePromotion(editing, new PromotionCallback<Promotion>() {
+                Promotion updated = new Promotion(
+                        editId, name, discountType, discount, selectedProductId[0], productName,
+                        batchId.isEmpty() ? null : batchId, reason, start, end, editActive
+                );
+                repository.updatePromotion(updated, new PromotionCallback<Promotion>() {
                     @Override
                     public void onSuccess(Promotion data) {
+                        if (isFinishing() || isDestroyed()) return;
+                        if (currentDialog != null) currentDialog.dismiss();
                         Snackbar.make(rvPromotions, "Đã cập nhật khuyến mãi", Snackbar.LENGTH_SHORT).show();
                         loadPromotions();
                     }
 
                     @Override
                     public void onError(String message) {
+                        if (isFinishing() || isDestroyed()) return;
                         Toast.makeText(PromotionsActivity.this, "Lỗi: " + message, Toast.LENGTH_SHORT).show();
                     }
                 });
             }
-            currentDialog.dismiss();
         }));
 
         currentDialog.show();
+    }
+
+    private void clearDialogState() {
+        currentDialog = null;
+        activeEditId = null;
+        activeEditActive = true;
+        activeDiscountType = "PHAN_TRAM";
+        activeProductId = "";
     }
 
     @Override
@@ -324,12 +366,14 @@ public class PromotionsActivity extends AppCompatActivity implements PromotionsA
                 .setPositiveButton("Kết thúc", (d, w) -> repository.endPromotion(item.getId(), new PromotionCallback<Boolean>() {
                     @Override
                     public void onSuccess(Boolean ok) {
+                        if (isFinishing() || isDestroyed()) return;
                         Toast.makeText(PromotionsActivity.this, "Đã kết thúc khuyến mãi", Toast.LENGTH_SHORT).show();
                         loadPromotions();
                     }
 
                     @Override
                     public void onError(String message) {
+                        if (isFinishing() || isDestroyed()) return;
                         Toast.makeText(PromotionsActivity.this, "Lỗi: " + message, Toast.LENGTH_SHORT).show();
                     }
                 }))
@@ -343,6 +387,10 @@ public class PromotionsActivity extends AppCompatActivity implements PromotionsA
         boolean isOpen = currentDialog != null && currentDialog.isShowing();
         outState.putBoolean(STATE_DIALOG_OPEN, isOpen);
         if (isOpen && activeEdtName != null) {
+            outState.putString(STATE_EDIT_ID, activeEditId);
+            outState.putBoolean(STATE_EDIT_ACTIVE, activeEditActive);
+            outState.putString(STATE_DISCOUNT_TYPE, activeDiscountType);
+            outState.putString(STATE_PRODUCT_ID, activeProductId);
             outState.putString(STATE_NAME, activeEdtName.getText().toString());
             outState.putString(STATE_DISCOUNT, activeEdtDiscount.getText().toString());
             outState.putString(STATE_PRODUCT, activeEdtProduct.getText().toString());

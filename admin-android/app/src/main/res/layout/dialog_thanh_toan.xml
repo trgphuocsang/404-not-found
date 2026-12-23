@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="20dp">
+
+    <TextView
+        android:id="@+id/tvDialogTongTien"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Tổng tiền: 0 đ"
+        android:textSize="16sp"
+        android:textStyle="bold"
+        android:layout_marginBottom="12dp" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Chọn phương thức thanh toán:"
+        android:textSize="14sp"
+        android:layout_marginBottom="8dp" />
+
+    <RadioGroup
+        android:id="@+id/rgPhuongThuc"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <RadioButton
+            android:id="@+id/rbTienMat"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Tiền mặt"
+            android:checked="true" />
+
+        <RadioButton
+            android:id="@+id/rbChuyenKhoan"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Chuyển khoản" />
+
+        <RadioButton
+            android:id="@+id/rbViDienTu"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Ví điện tử" />
+    </RadioGroup>
+
+</LinearLayout>
