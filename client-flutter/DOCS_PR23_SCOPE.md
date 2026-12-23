@@ -34,3 +34,6 @@
 
 ## Hang thanh vien (Loyalty Tiers)
 - Da xu ly canh bao string interpolation va kiem tra hien thi moc diem.
+
+## Tong ket san sang merge PR #23
+- Da hoan thien 15 commit theo quy dinh, giu nguyen 4 file cau hinh chung.
