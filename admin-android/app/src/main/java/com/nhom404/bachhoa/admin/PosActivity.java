@@ -1,5 +1,7 @@
 package com.nhom404.bachhoa.admin;
 
+import android.view.LayoutInflater;
+import android.widget.RadioGroup;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.text.Editable;
@@ -49,6 +51,7 @@ import retrofit2.Callback;
 import retrofit2.Response;
 
 public class PosActivity extends AppCompatActivity {
+    private String lastPaymentMethod;
 
     private static final String TAG = "Nhom404_Pos";
     private static final String STATE_BARCODE = "state_pos_barcode";
@@ -272,10 +275,29 @@ public class PosActivity extends AppCompatActivity {
                 totalAmount += (long) (item.getPrice() * item.getQuantity());
             }
 
+            View dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_thanh_toan, null);
+            TextView tvDialogTongTien = dialogView.findViewById(R.id.tvDialogTongTien);
+            RadioGroup rgPhuongThuc = dialogView.findViewById(R.id.rgPhuongThuc);
+
+            if (tvDialogTongTien != null) {
+                tvDialogTongTien.setText("Tổng tiền: " + formatMoney(totalAmount));
+            }
+
             new AlertDialog.Builder(this)
                     .setTitle("Xác nhận thanh toán")
-                    .setMessage("Tổng tiền: " + formatMoney(totalAmount) + "\n\nTiến hành hoàn tất đơn hàng?")
-                    .setPositiveButton("Xác nhận", (dialog, which) -> performCheckout())
+                    .setView(dialogView)
+                    .setPositiveButton("Xác nhận", (dialog, which) -> {
+                        String phuongThuc = "TIEN_MAT";
+                        if (rgPhuongThuc != null) {
+                            int checkedId = rgPhuongThuc.getCheckedRadioButtonId();
+                            if (checkedId == R.id.rbChuyenKhoan) {
+                                phuongThuc = "CHUYEN_KHOAN";
+                            } else if (checkedId == R.id.rbViDienTu) {
+                                phuongThuc = "VI_DIEN_TU";
+                            }
+                        }
+                        performCheckout(phuongThuc);
+                    })
                     .setNegativeButton("Hủy", null)
                     .show();
         });
@@ -598,7 +620,8 @@ public class PosActivity extends AppCompatActivity {
         }
     }
 
-    private void performCheckout() {
+    private void performCheckout(String phuongThucThanhToan) {
+        this.lastPaymentMethod = phuongThucThanhToan;
         setPosState(STATE_LOADING, "Đang xử lý thanh toán và trừ lô FEFO...");
 
         List<InvoiceResult.LineItem> invoiceItems = new ArrayList<>();
@@ -614,7 +637,7 @@ public class PosActivity extends AppCompatActivity {
             ));
         }
 
-        posRepository.checkoutCart(invoiceItems, new PosCallback<InvoiceResult>() {
+        posRepository.checkoutCart(invoiceItems, phuongThucThanhToan, new PosCallback<InvoiceResult>() {
             @Override
             public void onSuccess(InvoiceResult invoice) {
                 if (isFinishing() || isDestroyed()) return;
@@ -755,7 +778,7 @@ public class PosActivity extends AppCompatActivity {
         return sb.toString();
     }
 
-    private String buildInvoiceText(InvoiceResult invoice) {
+    private String buildInvoiceText(InvoiceResult invoice, String paymentMethod) {
         String divider = "====================================";
         String subDivider = "------------------------------------";
         StringBuilder sb = new StringBuilder();
@@ -764,9 +787,10 @@ public class PosActivity extends AppCompatActivity {
         sb.append(centerLine("HOA DON BAN HANG", RECEIPT_WIDTH)).append("\n");
         sb.append(centerLine("DA THANH TOAN", RECEIPT_WIDTH)).append("\n");
         sb.append(divider).append("\n");
-        sb.append("Ma hoa don      : ").append(invoice.getInvoiceCode()).append("\n");
-        sb.append("Ngay lap        : ").append(invoice.getCreatedDate()).append("\n");
-        sb.append("Gio thanh toan  : ").append(invoice.getCreatedTime()).append("\n");
+        sb.append("Ma hoa don      : ").append(safeText(invoice.getInvoiceCode())).append("\n");
+        sb.append("Ngay lap        : ").append(safeText(invoice.getCreatedDate())).append("\n");
+        sb.append("Gio thanh toan  : ").append(safeText(invoice.getCreatedTime())).append("\n");
+        sb.append("Thanh toan      : ").append(paymentText(paymentMethod)).append("\n");
         sb.append(subDivider).append("\n");
         sb.append("CHI TIET DON HANG\n");
         sb.append(String.format(Locale.US, "%-20s %2s %10s\n", "San pham", "SL", "Thanh tien"));
@@ -774,10 +798,7 @@ public class PosActivity extends AppCompatActivity {
 
         if (invoice.getItems() != null) {
             for (InvoiceResult.LineItem item : invoice.getItems()) {
-                String name = item.getProductName();
-                if (name == null) {
-                    name = "";
-                }
+                String name = safeText(item.getProductName());
                 if (name.length() > 20) {
                     name = name.substring(0, 19) + ".";
                 }
@@ -802,6 +823,24 @@ public class PosActivity extends AppCompatActivity {
         return sb.toString();
     }
 
+    private String paymentText(String method) {
+        if (method == null) return "-";
+        switch (method) {
+            case "TIEN_MAT":
+                return "Tien mat";
+            case "CHUYEN_KHOAN":
+                return "Chuyen khoan";
+            case "VI_DIEN_TU":
+                return "Vi dien tu";
+            default:
+                return method;
+        }
+    }
+
+    private String safeText(String value) {
+        return value == null ? "" : value;
+    }
+
     private java.io.File exportInvoiceToTxt(InvoiceResult invoice) {
         java.io.File dir = getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS);
         if (dir != null && !dir.exists()) {
@@ -809,7 +848,7 @@ public class PosActivity extends AppCompatActivity {
         }
         String fileName = "HoaDon_" + invoice.getInvoiceCode() + ".txt";
         java.io.File file = new java.io.File(dir, fileName);
-        String content = buildInvoiceText(invoice);
+        String content = buildInvoiceText(invoice, lastPaymentMethod);
 
         try (java.io.FileOutputStream fos = new java.io.FileOutputStream(file)) {
             fos.write(content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -826,7 +865,7 @@ public class PosActivity extends AppCompatActivity {
         android.content.Intent shareIntent = new android.content.Intent(android.content.Intent.ACTION_SEND);
         shareIntent.setType("text/plain");
         shareIntent.putExtra(android.content.Intent.EXTRA_SUBJECT, "Hóa đơn " + invoice.getInvoiceCode());
-        shareIntent.putExtra(android.content.Intent.EXTRA_TEXT, buildInvoiceText(invoice));
+        shareIntent.putExtra(android.content.Intent.EXTRA_TEXT, buildInvoiceText(invoice, lastPaymentMethod));
         startActivity(android.content.Intent.createChooser(shareIntent, "Xuất / Chia sẻ hóa đơn"));
     }
 
@@ -838,7 +877,7 @@ public class PosActivity extends AppCompatActivity {
         tvInvoice.setTextIsSelectable(true);
         tvInvoice.setTextSize(12f);
         tvInvoice.setTypeface(android.graphics.Typeface.MONOSPACE);
-        tvInvoice.setText(buildInvoiceText(invoice));
+        tvInvoice.setText(buildInvoiceText(invoice, lastPaymentMethod));
         scrollView.addView(tvInvoice);
 
         AlertDialog dialog = new AlertDialog.Builder(this)

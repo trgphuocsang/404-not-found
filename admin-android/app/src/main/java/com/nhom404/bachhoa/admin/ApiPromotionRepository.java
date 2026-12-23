@@ -1,5 +1,7 @@
 package com.nhom404.bachhoa.admin;
 
+import android.util.Log;
+
 import com.nhom404.bachhoa.admin.model.KhuyenMai;
 import com.nhom404.bachhoa.admin.model.KhuyenMaiRequest;
 import com.nhom404.bachhoa.admin.network.ApiService;
@@ -13,6 +15,7 @@ import retrofit2.Response;
 
 public class ApiPromotionRepository implements PromotionRepository {
 
+    private static final String TAG = "ApiPromoRepo";
     private final ApiService api;
 
     public ApiPromotionRepository(ApiService api) {
@@ -25,7 +28,7 @@ public class ApiPromotionRepository implements PromotionRepository {
             @Override
             public void onResponse(Call<List<KhuyenMai>> call, Response<List<KhuyenMai>> response) {
                 if (!response.isSuccessful() || response.body() == null) {
-                    callback.onError("Không tải được khuyến mãi (" + response.code() + ")");
+                    callback.onError(docLoi("Không tải được khuyến mãi", response));
                     return;
                 }
                 List<Promotion> result = new ArrayList<>();
@@ -54,7 +57,7 @@ public class ApiPromotionRepository implements PromotionRepository {
             @Override
             public void onResponse(Call<KhuyenMai> call, Response<KhuyenMai> response) {
                 if (!response.isSuccessful() || response.body() == null) {
-                    callback.onError("Tạo khuyến mãi thất bại (" + response.code() + ")");
+                    callback.onError(docLoi("Tạo khuyến mãi thất bại", response));
                     return;
                 }
                 callback.onSuccess(mapToPromotion(response.body()));
@@ -79,7 +82,7 @@ public class ApiPromotionRepository implements PromotionRepository {
             @Override
             public void onResponse(Call<KhuyenMai> call, Response<KhuyenMai> response) {
                 if (!response.isSuccessful() || response.body() == null) {
-                    callback.onError("Cập nhật khuyến mãi thất bại (" + response.code() + ")");
+                    callback.onError(docLoi("Cập nhật khuyến mãi thất bại", response));
                     return;
                 }
                 callback.onSuccess(mapToPromotion(response.body()));
@@ -103,7 +106,7 @@ public class ApiPromotionRepository implements PromotionRepository {
             @Override
             public void onResponse(Call<KhuyenMai> call, Response<KhuyenMai> response) {
                 if (!response.isSuccessful() || response.body() == null) {
-                    callback.onError("Kết thúc khuyến mãi thất bại (" + response.code() + ")");
+                    callback.onError(docLoi("Kết thúc khuyến mãi thất bại", response));
                     return;
                 }
                 callback.onSuccess(true);
@@ -119,10 +122,11 @@ public class ApiPromotionRepository implements PromotionRepository {
     private KhuyenMaiRequest mapToRequest(Promotion p, boolean isCreate) {
         KhuyenMaiRequest req = new KhuyenMaiRequest();
         req.tenKhuyenMai = p.getName();
-        req.loaiKhuyenMai = "PHAN_TRAM";
+        String loai = p.getDiscountType();
+        req.loaiKhuyenMai = ("SO_TIEN".equals(loai) || "PHAN_TRAM".equals(loai)) ? loai : "PHAN_TRAM";
         req.giaTriGiam = p.getDiscountPercent();
-        req.ngayBatDau = toIsoDate(p.getStartDate());
-        req.ngayKetThuc = toIsoDate(p.getEndDate());
+        req.ngayBatDau = toIsoDate(p.getStartDate(), false);
+        req.ngayKetThuc = toIsoDate(p.getEndDate(), true);
         req.trangThai = p.isActive() ? "DANG_AP_DUNG" : "KET_THUC";
 
         Integer productId = parseNullableInt(p.getProductId());
@@ -155,6 +159,7 @@ public class ApiPromotionRepository implements PromotionRepository {
             reason = Promotion.REASON_XA_KHO;
         }
 
+        String loai = "SO_TIEN".equals(km.loaiKhuyenMai) ? "SO_TIEN" : "PHAN_TRAM";
         int discountPercent = (int) Math.round(km.giaTriGiam);
 
         String productId = km.sanPhamId != null ? String.valueOf(km.sanPhamId) : "";
@@ -177,6 +182,7 @@ public class ApiPromotionRepository implements PromotionRepository {
         return new Promotion(
                 String.valueOf(km.id),
                 km.tenKhuyenMai,
+                loai,
                 discountPercent,
                 productId,
                 productName,
@@ -194,12 +200,27 @@ public class ApiPromotionRepository implements PromotionRepository {
         return trimmed.length() >= 10 ? trimmed.substring(0, 10) : trimmed;
     }
 
-    private String toIsoDate(String raw) {
+    private String toIsoDate(String raw, boolean cuoiNgay) {
         if (raw == null) return null;
         String trimmed = raw.trim();
         if (trimmed.isEmpty()) return null;
         if (trimmed.contains("T")) return trimmed;
-        return trimmed + "T00:00:00.000Z";
+        return trimmed + (cuoiNgay ? "T23:59:59.000Z" : "T00:00:00.000Z");
+    }
+
+    private String docLoi(String moTa, Response<?> response) {
+        String msg = moTa + " (" + response.code() + ")";
+        try {
+            if (response.errorBody() != null) {
+                String body = response.errorBody().string().trim();
+                if (!body.isEmpty()) {
+                    msg += ": " + body;
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Doc errorBody loi", e);
+        }
+        return msg;
     }
 
     private int parseId(String raw) {

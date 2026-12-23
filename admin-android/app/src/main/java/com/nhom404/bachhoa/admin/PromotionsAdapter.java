@@ -51,9 +51,14 @@ public class PromotionsAdapter extends RecyclerView.Adapter<PromotionsAdapter.Vi
         Promotion p = items.get(position);
 
         int value = p.getDiscountPercent();
+        String type = p.getDiscountType();
         String discountLabel;
         if (value <= 0) {
             discountLabel = "";
+        } else if ("SO_TIEN".equals(type)) {
+            discountLabel = " (-" + currency.format(value) + "đ)";
+        } else if ("PHAN_TRAM".equals(type)) {
+            discountLabel = " (-" + value + "%)";
         } else if (value <= 100) {
             discountLabel = " (-" + value + "%)";
         } else {

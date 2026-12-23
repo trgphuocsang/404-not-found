@@ -83,7 +83,7 @@ public class DeliveryOrder {
             case STATUS_CONFIRMED:
                 return STATUS_DELIVERING;
             case STATUS_DELIVERING:
-                return STATUS_DELIVERED;
+                return "HOAN_THANH";
             default:
                 return null;
         }

@@ -15,6 +15,7 @@ public class Promotion {
     private String startDate;
     private String endDate;
     private boolean active;
+    private String discountType = "PHAN_TRAM";
 
     public Promotion(
             String id,
@@ -28,8 +29,25 @@ public class Promotion {
             String endDate,
             boolean active
     ) {
+        this(id, name, "PHAN_TRAM", discountPercent, productId, productName, batchId, reason, startDate, endDate, active);
+    }
+
+    public Promotion(
+            String id,
+            String name,
+            String discountType,
+            int discountPercent,
+            String productId,
+            String productName,
+            String batchId,
+            String reason,
+            String startDate,
+            String endDate,
+            boolean active
+    ) {
         this.id = id;
         this.name = name;
+        this.discountType = (discountType == null || discountType.isEmpty()) ? "PHAN_TRAM" : discountType;
         this.discountPercent = discountPercent;
         this.productId = productId;
         this.productName = productName;
@@ -48,6 +66,8 @@ public class Promotion {
 
     public int getDiscountPercent() { return discountPercent; }
     public void setDiscountPercent(int discountPercent) { this.discountPercent = discountPercent; }
+    public String getDiscountType() { return discountType; }
+    public void setDiscountType(String discountType) { this.discountType = discountType; }
 
     public String getProductId() { return productId; }
     public void setProductId(String productId) { this.productId = productId; }
