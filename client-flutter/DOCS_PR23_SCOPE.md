@@ -6,3 +6,8 @@
 ## Quy tắc an toàn & file không chỉnh sửa
 - Không lưu số thẻ đầy đủ, CVV hoặc CCCD đầy đủ vào SharedPreferences.
 - Các file khóa (không sửa): auth_service.dart, api_client.dart, api_config.dart, AndroidManifest.xml.
+
+## Checklist trước khi xuất APK release
+- Chạy flutter analyze và xử lý hết lỗi biên dịch.
+- Xác nhận git status không dính file APK hoặc thư mục build/.
+- Cài thử lên thiết bị thật (Samsung Galaxy S10+) bằng adb install -r.
