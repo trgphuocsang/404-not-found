@@ -83,6 +83,14 @@ public class ApiPosRepository implements PosRepository {
     public void checkoutCart(List<InvoiceResult.LineItem> items,
                              String phuongThucThanhToan,
                              PosCallback<InvoiceResult> callback) {
+        checkoutCart(items, phuongThucThanhToan, null, 0L, callback);
+    }
+
+    public void checkoutCart(List<InvoiceResult.LineItem> items,
+                             String phuongThucThanhToan,
+                             String promoCode,
+                             long clientDiscountAmount,
+                             PosCallback<InvoiceResult> callback) {
         if (items == null || items.isEmpty()) {
             callback.onError("Giỏ hàng trống");
             return;
@@ -106,6 +114,8 @@ public class ApiPosRepository implements PosRepository {
                 ? "TIEN_MAT"
                 : phuongThucThanhToan.trim();
         request.items = reqItems;
+
+        long safeClientDiscount = Math.max(0L, clientDiscountAmount);
 
         apiService.createPosOrder(request).enqueue(new Callback<OrderDetailResponse>() {
             @Override
@@ -153,7 +163,13 @@ public class ApiPosRepository implements PosRepository {
                     computedSubtotal += li.getLineTotal();
                 }
                 if (subtotal <= 0) subtotal = computedSubtotal;
-                if (total <= 0) total = Math.max(0L, subtotal - discount);
+
+                if (discount <= 0 && safeClientDiscount > 0) {
+                    discount = Math.min(safeClientDiscount, subtotal);
+                }
+                if (total <= 0 || (discount > 0 && total == subtotal)) {
+                    total = Math.max(0L, subtotal - discount);
+                }
 
                 callback.onSuccess(new InvoiceResult(
                         invoiceCode,
@@ -172,7 +188,6 @@ public class ApiPosRepository implements PosRepository {
             }
         });
     }
-
     private static String getString(JsonObject obj, String... keys) {
         for (String k : keys) {
             if (obj.has(k) && !obj.get(k).isJsonNull()) {
