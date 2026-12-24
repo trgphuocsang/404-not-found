@@ -44,6 +44,7 @@
     <string name="home_stocktaking">Kiểm kê</string>
     <string name="home_alerts">Cảnh báo kho</string>
     <string name="home_sales">Bán tại quầy</string>
+    <string name="home_sales_caption">Tạo đơn bán hàng nhanh</string>
     <string name="home_orders">Đơn giao hàng</string>
     <string name="home_reports">Báo cáo</string>
     <string name="home_promotions">Khuyến mãi</string>

@@ -10,7 +10,9 @@ import android.widget.TextView;
 import android.widget.Toast;
 import android.view.Gravity;
 import android.view.ViewGroup;
-import com.google.android.material.button.MaterialButton;
+import android.widget.ImageView;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.color.MaterialColors;
 
 import androidx.annotation.StringRes;
 
@@ -29,6 +31,8 @@ public class MainActivity extends NavigationActivity {
     private TextView tvSessionStatus;
     private Button btnRetrySession;
     private LinearLayout menuContainer;
+    private LinearLayout shortcutRow;
+    private int shortcutCount;
     private HomeAlertsController homeAlerts;
     private boolean sessionValidated;
 
@@ -174,6 +178,8 @@ public class MainActivity extends NavigationActivity {
 
     private void setupRoleMenu(String role) {
         menuContainer.removeAllViews();
+        shortcutRow = null;
+        shortcutCount = 0;
 
         int roleLabel;
 
@@ -183,12 +189,12 @@ public class MainActivity extends NavigationActivity {
         if (isOwner) {
             roleLabel = R.string.home_owner;
 
+            addSaleFeature();
             addFeature(R.string.home_categories, CategoryActivity.class);
             addFeature(R.string.home_products, ProductListActivity.class);
             addFeature(R.string.home_suppliers, SupplierActivity.class);
             addFeature(R.string.home_batches, BatchesActivity.class);
             addFeature(R.string.home_stocktaking, StocktakeActivity.class);
-            addSaleFeature();
             addOrdersFeature();
             addReportsFeature();
             addPromotionsFeature();
@@ -223,7 +229,50 @@ public class MainActivity extends NavigationActivity {
     }
 
     private void addSaleFeature() {
-        addFeatureButton(R.string.home_sales, () -> startActivity(new Intent(this, PosActivity.class)));
+        MaterialCardView card = new MaterialCardView(this);
+        card.setRadius(dp(18));
+        card.setCardElevation(0);
+        card.setCardBackgroundColor(MaterialColors.getColor(this,
+                com.google.android.material.R.attr.colorPrimaryContainer, 0));
+        card.setStrokeColor(MaterialColors.getColor(this,
+                com.google.android.material.R.attr.colorPrimary, 0));
+        card.setStrokeWidth(dp(1));
+        card.setClickable(true);
+        card.setFocusable(true);
+        LinearLayout content = new LinearLayout(this);
+        content.setGravity(Gravity.CENTER_VERTICAL);
+        content.setOrientation(LinearLayout.HORIZONTAL);
+        content.setPadding(dp(18), dp(12), dp(18), dp(12));
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(R.drawable.ic_nav_sales);
+        icon.setColorFilter(MaterialColors.getColor(this,
+                com.google.android.material.R.attr.colorOnPrimaryContainer, 0));
+        content.addView(icon, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        LinearLayout labels = new LinearLayout(this);
+        labels.setOrientation(LinearLayout.VERTICAL);
+        labels.setPadding(dp(14), 0, 0, 0);
+        TextView title = new TextView(this);
+        title.setText(R.string.home_sales);
+        title.setTextColor(MaterialColors.getColor(this,
+                com.google.android.material.R.attr.colorOnPrimaryContainer, 0));
+        title.setTextSize(18);
+        title.setTypeface(null, android.graphics.Typeface.BOLD);
+        TextView subtitle = new TextView(this);
+        subtitle.setText(R.string.home_sales_caption);
+        subtitle.setTextColor(MaterialColors.getColor(this,
+                com.google.android.material.R.attr.colorOnPrimaryContainer, 0));
+        subtitle.setTextSize(13);
+        labels.addView(title);
+        labels.addView(subtitle);
+        content.addView(labels, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        card.addView(content);
+        card.setContentDescription(getString(R.string.home_sales));
+        card.setOnClickListener(view -> startActivity(new Intent(this, PosActivity.class)));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(84));
+        params.setMargins(dp(6), 0, dp(6), dp(12));
+        menuContainer.addView(card, params);
     }
 
     private void addOrdersFeature() {
@@ -247,22 +296,58 @@ public class MainActivity extends NavigationActivity {
     }
 
     private void addFeatureButton(@StringRes int titleRes, Runnable action) {
-        MaterialButton button = new MaterialButton(this, null,
-                com.google.android.material.R.attr.materialButtonOutlinedStyle);
-        button.setText(titleRes);
-        button.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        button.setMinHeight(dp(52));
-        button.setIconResource(iconFor(titleRes));
-        button.setIconPadding(dp(14));
-        button.setOnClickListener(view -> action.run());
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+        if (shortcutRow == null) {
+            shortcutRow = new LinearLayout(this);
+            shortcutRow.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            menuContainer.addView(shortcutRow, rowParams);
+            shortcutCount = 0;
+        }
+
+        MaterialCardView card = new MaterialCardView(this);
+        card.setRadius(dp(16));
+        card.setCardElevation(0);
+        card.setCardBackgroundColor(MaterialColors.getColor(this,
+                com.google.android.material.R.attr.colorSurfaceContainerLow, 0));
+        card.setStrokeColor(MaterialColors.getColor(this,
+                com.google.android.material.R.attr.colorOutlineVariant, 0));
+        card.setStrokeWidth(dp(1));
+        card.setClickable(true);
+        card.setFocusable(true);
+        LinearLayout content = new LinearLayout(this);
+        content.setGravity(Gravity.CENTER);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(10), dp(12), dp(10), dp(12));
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(iconFor(titleRes));
+        icon.setColorFilter(MaterialColors.getColor(this,
+                com.google.android.material.R.attr.colorPrimary, 0));
+        content.addView(icon, new LinearLayout.LayoutParams(dp(36), dp(36)));
+        TextView title = new TextView(this);
+        title.setGravity(Gravity.CENTER);
+        title.setMaxLines(2);
+        title.setText(titleRes);
+        title.setTextColor(MaterialColors.getColor(this,
+                com.google.android.material.R.attr.colorOnSurface, 0));
+        title.setTextSize(14);
+        title.setTypeface(null, android.graphics.Typeface.BOLD);
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        params.bottomMargin = dp(10);
-        menuContainer.addView(button, params);
+        titleParams.topMargin = dp(8);
+        content.addView(title, titleParams);
+        card.addView(content);
+        card.setContentDescription(getString(titleRes));
+        card.setOnClickListener(view -> action.run());
+        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(0, dp(132), 1);
+        cardParams.setMargins(dp(6), 0, dp(6), dp(12));
+        shortcutRow.addView(card, cardParams);
+        shortcutCount++;
+        if (shortcutCount == 2) shortcutRow = null;
     }
 
     private int iconFor(int titleRes) {
-        if (titleRes == R.string.home_products) return R.drawable.ic_nav_products;
+        if (titleRes == R.string.home_products || titleRes == R.string.home_categories) return R.drawable.ic_nav_products;
         if (titleRes == R.string.home_orders) return R.drawable.ic_nav_orders;
         if (titleRes == R.string.home_sales) return R.drawable.ic_nav_sales;
         if (titleRes == R.string.profile_title) return R.drawable.ic_nav_profile;
