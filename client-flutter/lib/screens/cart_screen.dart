@@ -16,6 +16,7 @@ import '../models/shipping_voucher.dart';
 import '../services/api_client.dart';
 import '../services/cart_controller.dart';
 import '../services/order_service.dart';
+import '../widgets/dispose_on_unmount.dart';
 import '../widgets/product_image.dart';
 import 'add_bank_account_screen.dart';
 
@@ -1754,8 +1755,10 @@ class _CartScreenState extends State<CartScreen> {
       return await showDialog<bool>(
             context: context,
             barrierDismissible: true,
-            builder: (dialogContext) => StatefulBuilder(
-              builder: (context, setDialogState) {
+            builder: (dialogContext) => DisposeOnUnmount(
+              notifiers: [otpController],
+              child: StatefulBuilder(
+                builder: (context, setDialogState) {
                 updateDialog = setDialogState;
 
                 void verifyOtp() {
@@ -1931,11 +1934,11 @@ class _CartScreenState extends State<CartScreen> {
                 );
               },
             ),
+            ),
           ) ??
           false;
     } finally {
       countdown?.cancel();
-      otpController.dispose();
     }
   }
 

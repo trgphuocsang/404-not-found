@@ -15,6 +15,7 @@ import '../services/catalog_service.dart';
 import '../services/order_service.dart';
 import '../services/review_storage_service.dart';
 import '../services/support_chat_service.dart';
+import '../widgets/dispose_on_unmount.dart';
 import 'account_security_screen.dart';
 import 'account_settings_screen.dart';
 import 'frequent_screen.dart';
@@ -829,10 +830,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
       text: currentAvatar.startsWith('http') ? currentAvatar : '',
     );
     String? errorText;
-    try {
-      final url = await showDialog<String>(
-        context: context,
-        builder: (dialogContext) => StatefulBuilder(
+    final url = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => DisposeOnUnmount(
+        notifiers: [controller],
+        child: StatefulBuilder(
           builder: (dialogContext, setDialogState) => AlertDialog(
             title: const Text('Dán URL ảnh'),
             content: TextField(
@@ -870,11 +872,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ],
           ),
         ),
-      );
-      if (url != null) await _saveAvatar(url);
-    } finally {
-      controller.dispose();
-    }
+      ),
+    );
+    if (url != null) await _saveAvatar(url);
   }
 
   void _showAvatarPresets() {

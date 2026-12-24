@@ -8,6 +8,7 @@ import '../services/cart_controller.dart';
 import '../services/catalog_service.dart';
 import '../services/order_service.dart';
 import '../services/review_storage_service.dart';
+import '../widgets/dispose_on_unmount.dart';
 import '../widgets/product_image.dart';
 import '../widgets/product_recommendation_grid.dart';
 
@@ -237,8 +238,10 @@ class _MyReviewsScreenState extends State<MyReviewsScreen>
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (sheetContext, setSheetState) => SafeArea(
+      builder: (sheetContext) => DisposeOnUnmount(
+        notifiers: [commentController],
+        child: StatefulBuilder(
+          builder: (sheetContext, setSheetState) => SafeArea(
           child: Padding(
             padding: EdgeInsets.fromLTRB(
               16,
@@ -299,9 +302,9 @@ class _MyReviewsScreenState extends State<MyReviewsScreen>
             ),
           ),
         ),
+        ),
       ),
     );
-    commentController.dispose();
     if (result == null || !mounted) return;
 
     final savedAt = DateTime.now().toIso8601String();
