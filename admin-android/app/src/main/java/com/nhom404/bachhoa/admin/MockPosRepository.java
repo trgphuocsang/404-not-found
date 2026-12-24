@@ -36,7 +36,9 @@ public class MockPosRepository implements PosRepository {
     }
 
     @Override
-    public void checkoutCart(List<InvoiceResult.LineItem> items, PosCallback<InvoiceResult> callback) {
+    public void checkoutCart(List<InvoiceResult.LineItem> items,
+                             String phuongThucThanhToan,
+                             PosCallback<InvoiceResult> callback) {
         if (items == null || items.isEmpty()) {
             callback.onError("Giỏ hàng đang trống");
             return;

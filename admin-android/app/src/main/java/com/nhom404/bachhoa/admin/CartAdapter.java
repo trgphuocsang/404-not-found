@@ -5,14 +5,17 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
+
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
+
 import java.util.List;
+import java.util.Locale;
 
 public class CartAdapter extends RecyclerView.Adapter<CartAdapter.CartViewHolder> {
 
-    private List<CartItem> cartItems;
-    private OnCartChangedListener listener;
+    private final List<CartItem> cartItems;
+    private final OnCartChangedListener listener;
 
     public interface OnCartChangedListener {
         void onCartChanged();
@@ -36,16 +39,15 @@ public class CartAdapter extends RecyclerView.Adapter<CartAdapter.CartViewHolder
 
         holder.tvItemName.setText(item.getName());
         holder.tvQuantity.setText(String.valueOf(item.getQuantity()));
-        holder.tvItemPrice.setText(String.format("%,.0f đ", item.getPrice() * item.getQuantity()));
+        long lineTotal = (long) (item.getPrice() * item.getQuantity());
+        holder.tvItemPrice.setText(formatMoney(lineTotal));
 
-        // nút tăng (+)
         holder.btnPlus.setOnClickListener(v -> {
             item.setQuantity(item.getQuantity() + 1);
             notifyItemChanged(position);
             if (listener != null) listener.onCartChanged();
         });
 
-        // nút giảm (-)
         holder.btnMinus.setOnClickListener(v -> {
             if (item.getQuantity() > 1) {
                 item.setQuantity(item.getQuantity() - 1);
@@ -54,7 +56,6 @@ public class CartAdapter extends RecyclerView.Adapter<CartAdapter.CartViewHolder
             }
         });
 
-        // nút xóa món (✕)
         holder.btnDelete.setOnClickListener(v -> {
             cartItems.remove(position);
             notifyDataSetChanged();
@@ -65,6 +66,10 @@ public class CartAdapter extends RecyclerView.Adapter<CartAdapter.CartViewHolder
     @Override
     public int getItemCount() {
         return cartItems != null ? cartItems.size() : 0;
+    }
+
+    private String formatMoney(long amount) {
+        return String.format(Locale.US, "%,d đ", amount).replace(',', '.');
     }
 
     public static class CartViewHolder extends RecyclerView.ViewHolder {
