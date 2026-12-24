@@ -1,7 +1,6 @@
 package com.nhom404.bachhoa.admin;
 
 import android.content.Intent;
-import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -26,9 +25,6 @@ public abstract class NavigationActivity extends AppCompatActivity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         EdgeToEdge.enable(this);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            getWindow().setNavigationBarContrastEnforced(false);
-        }
         setContentView(R.layout.activity_navigation_shell);
         View root = findViewById(R.id.mainRoot);
         ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
@@ -57,7 +53,6 @@ public abstract class NavigationActivity extends AppCompatActivity {
             Intent intent = new Intent(this, destination);
             intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
             startActivity(intent);
-            overridePendingTransition(0, 0);
             return false;
         });
     }
