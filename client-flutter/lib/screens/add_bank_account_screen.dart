@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../widgets/dispose_on_unmount.dart';
 import 'select_bank_screen.dart';
 
 class BankAccountDetails {
@@ -115,12 +116,13 @@ class _AddBankAccountScreenState extends State<AddBankAccountScreen> {
     final manualBranchController = TextEditingController(
       text: _branchController.text,
     );
-    try {
-      final branch = await showModalBottomSheet<String>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        builder: (sheetContext) => StatefulBuilder(
+    final branch = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => DisposeOnUnmount(
+        notifiers: [manualBranchController],
+        child: StatefulBuilder(
           builder: (sheetContext, setSheetState) => SafeArea(
             child: Padding(
               padding: EdgeInsets.fromLTRB(
@@ -182,12 +184,10 @@ class _AddBankAccountScreenState extends State<AddBankAccountScreen> {
             ),
           ),
         ),
-      );
-      if (branch != null && mounted) {
-        setState(() => _branchController.text = branch);
-      }
-    } finally {
-      manualBranchController.dispose();
+      ),
+    );
+    if (branch != null && mounted) {
+      setState(() => _branchController.text = branch);
     }
   }
 

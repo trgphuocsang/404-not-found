@@ -11,6 +11,7 @@ import '../services/catalog_service.dart';
 import '../services/order_service.dart';
 import '../services/review_storage_service.dart';
 import '../utils/order_date_formatter.dart';
+import '../widgets/dispose_on_unmount.dart';
 import '../widgets/order_review_action_button.dart';
 import '../widgets/product_image.dart';
 import '../widgets/product_recommendation_grid.dart';
@@ -32,59 +33,61 @@ Future<String?> _showCancellationReasonDialog(
   var selectedReason = _cancelReasons.first;
   final result = await showDialog<String>(
     context: context,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setDialogState) => AlertDialog(
-        title: Text(title),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            DropdownButtonFormField<String>(
-              initialValue: selectedReason,
-              items: _cancelReasons
-                  .map(
-                    (reason) =>
-                        DropdownMenuItem(value: reason, child: Text(reason)),
-                  )
-                  .toList(),
-              onChanged: (value) {
-                if (value != null) {
-                  setDialogState(() => selectedReason = value);
-                }
-              },
-            ),
-            if (selectedReason == 'Lý do khác') ...[
-              const SizedBox(height: 12),
-              TextField(
-                controller: otherReasonController,
-                autofocus: true,
-                maxLength: 200,
-                decoration: const InputDecoration(
-                  labelText: 'Nhập lý do',
-                  border: OutlineInputBorder(),
-                ),
+    builder: (ctx) => DisposeOnUnmount(
+      notifiers: [otherReasonController],
+      child: StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(title),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: selectedReason,
+                items: _cancelReasons
+                    .map(
+                      (reason) =>
+                          DropdownMenuItem(value: reason, child: Text(reason)),
+                    )
+                    .toList(),
+                onChanged: (value) {
+                  if (value != null) {
+                    setDialogState(() => selectedReason = value);
+                  }
+                },
               ),
+              if (selectedReason == 'Lý do khác') ...[
+                const SizedBox(height: 12),
+                TextField(
+                  controller: otherReasonController,
+                  autofocus: true,
+                  maxLength: 200,
+                  decoration: const InputDecoration(
+                    labelText: 'Nhập lý do',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
             ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Đóng'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final reason = selectedReason == 'Lý do khác'
+                    ? otherReasonController.text.trim()
+                    : selectedReason;
+                if (reason.isNotEmpty) Navigator.pop(ctx, reason);
+              },
+              child: const Text('Tiếp tục'),
+            ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Đóng'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final reason = selectedReason == 'Lý do khác'
-                  ? otherReasonController.text.trim()
-                  : selectedReason;
-              if (reason.isNotEmpty) Navigator.pop(ctx, reason);
-            },
-            child: const Text('Tiếp tục'),
-          ),
-        ],
       ),
     ),
   );
-  otherReasonController.dispose();
   return result;
 }
 
@@ -460,8 +463,10 @@ Future<void> _showShipperChat(BuildContext context, String shipperName) async {
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (sheetContext) => StatefulBuilder(
-      builder: (sheetContext, setSheetState) => SafeArea(
+    builder: (sheetContext) => DisposeOnUnmount(
+      notifiers: [messageController],
+      child: StatefulBuilder(
+        builder: (sheetContext, setSheetState) => SafeArea(
         child: Padding(
           padding: EdgeInsets.fromLTRB(
             16,
@@ -561,8 +566,8 @@ Future<void> _showShipperChat(BuildContext context, String shipperName) async {
         ),
       ),
     ),
+    ),
   );
-  messageController.dispose();
 }
 
 class _ShipperCard extends StatelessWidget {
