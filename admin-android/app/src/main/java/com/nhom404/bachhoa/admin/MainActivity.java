@@ -1,28 +1,21 @@
 package com.nhom404.bachhoa.admin;
 
 import android.content.Intent;
-import android.graphics.RenderEffect;
-import android.graphics.Shader;
-import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
-import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.view.Gravity;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.color.MaterialColors;
 
-import androidx.activity.EdgeToEdge;
 import androidx.annotation.StringRes;
-import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.graphics.Insets;
-import androidx.core.view.GravityCompat;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
-import androidx.drawerlayout.widget.DrawerLayout;
 
-import com.google.android.material.navigation.NavigationView;
 import com.google.gson.JsonObject;
 import com.nhom404.bachhoa.admin.network.ApiClient;
 import com.nhom404.bachhoa.admin.session.SessionManager;
@@ -31,15 +24,17 @@ import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
 
-public class MainActivity extends AppCompatActivity {
+public class MainActivity extends NavigationActivity {
 
     private SessionManager sessionManager;
     private ProgressBar progressSession;
     private TextView tvSessionStatus;
     private Button btnRetrySession;
     private LinearLayout menuContainer;
-    private DrawerLayout drawerLayout;
-    private NavigationView navigationView;
+    private LinearLayout shortcutRow;
+    private int shortcutCount;
+    private HomeAlertsController homeAlerts;
+    private boolean sessionValidated;
 
     private Call<JsonObject> sessionCall;
 
@@ -54,109 +49,16 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        EdgeToEdge.enable(this);
-        setContentView(R.layout.activity_main);
-
-        // Mở menu
-        drawerLayout = findViewById(R.id.main);
-        navigationView = findViewById(R.id.navigationView);
-
-        findViewById(R.id.btnOpenDrawer).setOnClickListener(view ->
-                drawerLayout.openDrawer(GravityCompat.START)
-        );
-
-        // Gắn sự kiện cho sidebar
-        navigationView.setNavigationItemSelectedListener(item -> {
-            int id = item.getItemId();
-
-            drawerLayout.closeDrawer(GravityCompat.START);
-
-            if (id == R.id.navHome) {
-                // Đang ở trang chính, đóng sidebar là đủ.
-            } else if (id == R.id.navProducts) {
-                startActivity(new Intent(
-                        MainActivity.this,
-                        ProductListActivity.class
-                ));
-            } else if (id == R.id.navSales) {
-                startActivity(new Intent(
-                        MainActivity.this,
-                        PosActivity.class
-                ));
-            }
-
-            return true;
-        });
-
-        // Xử lý giao diện, tránh bị tràn
-        View content = findViewById(R.id.mainContent);
-
-        int left = content.getPaddingLeft();
-        int top = content.getPaddingTop();
-        int right = content.getPaddingRight();
-        int bottom = content.getPaddingBottom();
-
-        ViewCompat.setOnApplyWindowInsetsListener(content, (view, insets) -> {
-            Insets bars = insets.getInsets(
-                    WindowInsetsCompat.Type.statusBars()
-                            | WindowInsetsCompat.Type.displayCutout()
-            );
-
-            view.setPadding(
-                    left,
-                    top + bars.top,
-                    right,
-                    bottom
-            );
-
-            return insets;
-        });
-
-        ViewCompat.requestApplyInsets(content);
+        setPageContent(R.layout.activity_main);
 
         progressSession = findViewById(R.id.progressSession);
         tvSessionStatus = findViewById(R.id.tvSessionStatus);
         btnRetrySession = findViewById(R.id.btnRetrySession);
         menuContainer = findViewById(R.id.menuContainer);
+        homeAlerts = new HomeAlertsController(this);
 
         btnRetrySession.setOnClickListener(view -> checkSession());
 
-        // Thực hiện chức năng btnLogout
-        View header = navigationView.getHeaderView(0);
-        ImageButton btnLogout = header.findViewById(R.id.btnLogout);
-
-        btnLogout.setOnClickListener(view -> {
-            sessionManager.clearSession();
-            openLogin();
-        });
-
-        // Blur background cho sidebar
-        View pageContent = drawerLayout.getChildAt(0);
-        drawerLayout.addDrawerListener(
-                new DrawerLayout.SimpleDrawerListener() {
-                    @Override
-                    public void onDrawerSlide(View drawerView, float slideOffset) {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            float radius = 15f * slideOffset;
-
-                            pageContent.setRenderEffect(
-                                    RenderEffect.createBlurEffect(
-                                            radius,
-                                            radius,
-                                            Shader.TileMode.CLAMP
-                                    )
-                            );
-                        }
-                    }
-
-                    @Override
-                    public void onDrawerClosed(View drawerView) {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            pageContent.setRenderEffect(null);
-                        }
-                    }
-                }
-        );
     }
 
     @Override
@@ -170,7 +72,7 @@ public class MainActivity extends AppCompatActivity {
             openLogin();
             return;
         }
-        checkSession();
+        if (!sessionValidated) checkSession();
     }
 
     private void checkSession() {
@@ -181,6 +83,7 @@ public class MainActivity extends AppCompatActivity {
         menuContainer.setVisibility(View.GONE);
         progressSession.setVisibility(View.VISIBLE);
         btnRetrySession.setVisibility(View.GONE);
+        tvSessionStatus.setVisibility(View.VISIBLE);
         tvSessionStatus.setText(R.string.session_checking);
 
         // Ghi nhớ token để bỏ qua phản hồi thuộc phiên cũ
@@ -228,9 +131,9 @@ public class MainActivity extends AppCompatActivity {
                 }
 
                 sessionManager.saveSession(requestToken, role);
-                updateDrawerHeader(body, role);
                 setupRoleMenu(role);
-                tvSessionStatus.setText(R.string.session_valid);
+                sessionValidated = true;
+                tvSessionStatus.setVisibility(View.GONE);
                 menuContainer.setVisibility(View.VISIBLE);
             }
 
@@ -275,121 +178,184 @@ public class MainActivity extends AppCompatActivity {
 
     private void setupRoleMenu(String role) {
         menuContainer.removeAllViews();
+        shortcutRow = null;
+        shortcutCount = 0;
 
         int roleLabel;
 
         boolean isOwner = "CHU_CUA_HANG".equals(role);
         boolean isSalesStaff = "NHAN_VIEN_BAN_HANG".equals(role);
 
-        if (navigationView.getMenu().findItem(R.id.navProducts) != null) {
-            navigationView.getMenu()
-                    .findItem(R.id.navProducts)
-                    .setVisible(isOwner);
-        }
-        if (navigationView.getMenu().findItem(R.id.navSales) != null) {
-            navigationView.getMenu()
-                    .findItem(R.id.navSales)
-                    .setVisible(isSalesStaff);
-        }
-
         if (isOwner) {
             roleLabel = R.string.home_owner;
 
-            addPendingFeature(R.string.home_categories);
-            addFeature(R.string.home_products, ProductListActivity.class);
-            addPendingFeature(R.string.home_suppliers);
-            addPendingFeature(R.string.home_batches);
-            addPendingFeature(R.string.home_stocktaking);
-            addPendingFeature(R.string.home_alerts);
             addSaleFeature();
+            addFeature(R.string.home_categories, CategoryActivity.class);
+            addFeature(R.string.home_products, ProductListActivity.class);
+            addFeature(R.string.home_suppliers, SupplierActivity.class);
+            addFeature(R.string.home_batches, BatchesActivity.class);
+            addFeature(R.string.home_stocktaking, StocktakeActivity.class);
             addOrdersFeature();
             addReportsFeature();
             addPromotionsFeature();
+            addProfileFeature();
 
         } else if (isSalesStaff) {
             roleLabel = R.string.home_sales_staff;
 
             addSaleFeature();
             addOrdersFeature();
+            addProfileFeature();
 
         } else {
             roleLabel = R.string.home_delivery_staff;
 
             addOrdersFeature();
+            addProfileFeature();
         }
 
         TextView tvRole = findViewById(R.id.tvRole);
         tvRole.setText(
                 getString(R.string.home_role, getString(roleLabel))
         );
+        if (homeAlerts != null) {
+            homeAlerts.setRole(role);
+            homeAlerts.refresh();
+        }
     }
 
     private void addFeature(@StringRes int titleRes, Class<?> activityClass) {
-        Button button = new Button(this);
-        button.setText(titleRes);
-        button.setOnClickListener(view ->
-                startActivity(new Intent(MainActivity.this, activityClass))
-        );
-        menuContainer.addView(button);
+        addFeatureButton(titleRes, () -> startActivity(new Intent(this, activityClass)));
     }
 
     private void addSaleFeature() {
-        Button button = new Button(this);
-        button.setText(R.string.home_sales);
-        button.setOnClickListener(view ->
-                startActivity(new Intent(MainActivity.this, PosActivity.class))
-        );
-        menuContainer.addView(button);
+        MaterialCardView card = new MaterialCardView(this);
+        card.setRadius(dp(18));
+        card.setCardElevation(0);
+        card.setCardBackgroundColor(MaterialColors.getColor(this,
+                com.google.android.material.R.attr.colorPrimaryContainer, 0));
+        card.setStrokeColor(MaterialColors.getColor(this,
+                androidx.appcompat.R.attr.colorPrimary, 0));
+        card.setStrokeWidth(dp(1));
+        card.setClickable(true);
+        card.setFocusable(true);
+        LinearLayout content = new LinearLayout(this);
+        content.setGravity(Gravity.CENTER_VERTICAL);
+        content.setOrientation(LinearLayout.HORIZONTAL);
+        content.setPadding(dp(18), dp(12), dp(18), dp(12));
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(R.drawable.ic_nav_sales);
+        icon.setColorFilter(MaterialColors.getColor(this,
+                com.google.android.material.R.attr.colorOnPrimaryContainer, 0));
+        content.addView(icon, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        LinearLayout labels = new LinearLayout(this);
+        labels.setOrientation(LinearLayout.VERTICAL);
+        labels.setPadding(dp(14), 0, 0, 0);
+        TextView title = new TextView(this);
+        title.setText(R.string.home_sales);
+        title.setTextColor(MaterialColors.getColor(this,
+                com.google.android.material.R.attr.colorOnPrimaryContainer, 0));
+        title.setTextSize(18);
+        title.setTypeface(null, android.graphics.Typeface.BOLD);
+        TextView subtitle = new TextView(this);
+        subtitle.setText(R.string.home_sales_caption);
+        subtitle.setTextColor(MaterialColors.getColor(this,
+                com.google.android.material.R.attr.colorOnPrimaryContainer, 0));
+        subtitle.setTextSize(13);
+        labels.addView(title);
+        labels.addView(subtitle);
+        content.addView(labels, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        card.addView(content);
+        card.setContentDescription(getString(R.string.home_sales));
+        card.setOnClickListener(view -> startActivity(new Intent(this, PosActivity.class)));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(84));
+        params.setMargins(dp(6), 0, dp(6), dp(12));
+        menuContainer.addView(card, params);
     }
 
     private void addOrdersFeature() {
-        Button button = new Button(this);
-        button.setText(R.string.home_orders);
-        button.setOnClickListener(view ->
-                startActivity(new Intent(MainActivity.this, OrdersActivity.class))
-        );
-        menuContainer.addView(button);
+        addFeatureButton(R.string.home_orders, () -> startActivity(new Intent(this, OrdersActivity.class)));
     }
 
     private void addPromotionsFeature() {
-        Button button = new Button(this);
-        button.setText(R.string.home_promotions);
-        button.setOnClickListener(view ->
-                startActivity(new Intent(MainActivity.this, PromotionsActivity.class))
-        );
-        menuContainer.addView(button);
+        addFeatureButton(R.string.home_promotions, () -> startActivity(new Intent(this, PromotionsActivity.class)));
     }
 
     private void addReportsFeature() {
-        Button button = new Button(this);
-        button.setText(R.string.home_reports);
-        button.setOnClickListener(view ->
-                startActivity(new Intent(MainActivity.this, ReportsActivity.class))
-        );
-        menuContainer.addView(button);
+        addFeatureButton(R.string.home_reports, () -> startActivity(new Intent(this, ReportsActivity.class)));
+    }
+
+    private void addProfileFeature() {
+        addFeatureButton(R.string.profile_title, () -> startActivity(new Intent(this, ProfileActivity.class)));
     }
 
     private void addPendingFeature(@StringRes int titleRes) {
-        Button button = new Button(this);
-        button.setText(titleRes);
-        button.setOnClickListener(view ->
-                Toast.makeText(
-                        this,
-                        R.string.feature_pending,
-                        Toast.LENGTH_SHORT
-                ).show()
-        );
-        menuContainer.addView(button);
+        addFeatureButton(titleRes, () -> Toast.makeText(this, R.string.feature_pending, Toast.LENGTH_SHORT).show());
     }
 
-    private void updateDrawerHeader(JsonObject body, String role) {
-        View header = navigationView.getHeaderView(0);
+    private void addFeatureButton(@StringRes int titleRes, Runnable action) {
+        if (shortcutRow == null) {
+            shortcutRow = new LinearLayout(this);
+            shortcutRow.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            menuContainer.addView(shortcutRow, rowParams);
+            shortcutCount = 0;
+        }
 
-        TextView tvDrawerUser = header.findViewById(R.id.tvDrawerUser);
-        TextView tvDrawerRole = header.findViewById(R.id.tvDrawerRole);
+        MaterialCardView card = new MaterialCardView(this);
+        card.setRadius(dp(16));
+        card.setCardElevation(0);
+        card.setCardBackgroundColor(MaterialColors.getColor(this,
+                com.google.android.material.R.attr.colorSurfaceContainerLow, 0));
+        card.setStrokeColor(MaterialColors.getColor(this,
+                com.google.android.material.R.attr.colorOutlineVariant, 0));
+        card.setStrokeWidth(dp(1));
+        card.setClickable(true);
+        card.setFocusable(true);
+        LinearLayout content = new LinearLayout(this);
+        content.setGravity(Gravity.CENTER);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(10), dp(12), dp(10), dp(12));
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(iconFor(titleRes));
+        icon.setColorFilter(MaterialColors.getColor(this,
+                androidx.appcompat.R.attr.colorPrimary, 0));
+        content.addView(icon, new LinearLayout.LayoutParams(dp(36), dp(36)));
+        TextView title = new TextView(this);
+        title.setGravity(Gravity.CENTER);
+        title.setMaxLines(2);
+        title.setText(titleRes);
+        title.setTextColor(MaterialColors.getColor(this,
+                com.google.android.material.R.attr.colorOnSurface, 0));
+        title.setTextSize(14);
+        title.setTypeface(null, android.graphics.Typeface.BOLD);
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        titleParams.topMargin = dp(8);
+        content.addView(title, titleParams);
+        card.addView(content);
+        card.setContentDescription(getString(titleRes));
+        card.setOnClickListener(view -> action.run());
+        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(0, dp(132), 1);
+        cardParams.setMargins(dp(6), 0, dp(6), dp(12));
+        shortcutRow.addView(card, cardParams);
+        shortcutCount++;
+        if (shortcutCount == 2) shortcutRow = null;
+    }
 
-        tvDrawerUser.setText(readString(body, "ho_ten"));
-        tvDrawerRole.setText(role);
+    private int iconFor(int titleRes) {
+        if (titleRes == R.string.home_products || titleRes == R.string.home_categories) return R.drawable.ic_nav_products;
+        if (titleRes == R.string.home_orders) return R.drawable.ic_nav_orders;
+        if (titleRes == R.string.home_sales) return R.drawable.ic_nav_sales;
+        if (titleRes == R.string.profile_title) return R.drawable.ic_nav_profile;
+        return R.drawable.ic_nav_home;
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     private void openLogin() {
@@ -407,6 +373,7 @@ public class MainActivity extends AppCompatActivity {
         if (sessionCall != null) {
             sessionCall.cancel();
         }
+        if (homeAlerts != null) homeAlerts.dispose();
         super.onDestroy();
     }
 }

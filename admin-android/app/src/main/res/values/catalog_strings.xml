@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="catalog_back">Quay lại</string>
+    <string name="catalog_add">Thêm mới</string>
+    <string name="catalog_add_category">Thêm danh mục</string>
+    <string name="catalog_add_supplier">Thêm nhà cung cấp</string>
+    <string name="catalog_edit">Sửa</string>
+    <string name="catalog_delete">Xóa</string>
+    <string name="catalog_category_subtitle">Quản lý nhóm sản phẩm và trạng thái danh mục.</string>
+    <string name="catalog_supplier_subtitle">Quản lý thông tin liên hệ và trạng thái hợp tác.</string>
+    <string name="catalog_active">Hoạt động</string>
+    <string name="catalog_inactive">Ngừng hoạt động</string>
+    <string name="catalog_supplier_active">Đang hợp tác</string>
+    <string name="catalog_supplier_inactive">Ngừng hợp tác</string>
+</resources>
+

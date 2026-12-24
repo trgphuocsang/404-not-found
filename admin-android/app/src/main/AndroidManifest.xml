@@ -10,6 +10,7 @@
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <application
+        android:name=".AdminApplication"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -50,6 +51,11 @@
         <activity
             android:name=".ProductListActivity"
             android:exported="false" />
+        <activity android:name=".ProfileActivity" android:exported="false" />
+        <activity android:name=".CategoryActivity" android:exported="false" />
+        <activity android:name=".SupplierActivity" android:exported="false" />
+        <activity android:name=".BatchesActivity" android:exported="false" />
+        <activity android:name=".StocktakeActivity" android:exported="false" />
     </application>
 
 </manifest>
