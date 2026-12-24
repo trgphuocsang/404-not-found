@@ -11,8 +11,10 @@ import '../services/catalog_service.dart';
 import '../services/order_service.dart';
 import '../services/review_storage_service.dart';
 import '../utils/order_date_formatter.dart';
+import '../widgets/order_review_action_button.dart';
 import '../widgets/product_image.dart';
 import '../widgets/product_recommendation_grid.dart';
+import 'order_review_screen.dart';
 
 const _cancelReasons = [
   'Đổi ý',
@@ -1824,6 +1826,68 @@ class _OrderListScreenState extends State<OrderListScreen>
     return false;
   }
 
+  Future<void> _saveReviewPayload(
+    Map<String, dynamic> order,
+    Map<String, dynamic> payload,
+  ) async {
+    final orderId = _orderId(order);
+    if (orderId <= 0) return;
+
+    final rawItems = order['chi_tiet'] ?? order['chiTiet'];
+    final reviewsToSave = <Map<String, dynamic>>[];
+
+    if (rawItems is List && rawItems.isNotEmpty) {
+      for (var index = 0; index < rawItems.length; index++) {
+        final item = rawItems[index];
+        if (item is! Map<String, dynamic>) continue;
+        if (orderStatusStage(item['trang_thai'] ?? item['trangThai']) ==
+            OrderStatusStage.cancelled) {
+          continue;
+        }
+        final lineId =
+            int.tryParse(
+              (item['id'] ?? item['chi_tiet_id'] ?? '').toString(),
+            ) ??
+            0;
+        final productId =
+            int.tryParse(
+              (item['san_pham_id'] ?? item['sanPhamId'] ?? '').toString(),
+            ) ??
+            0;
+        final rowKey = lineId > 0 ? '$lineId' : 'p${productId}_$index';
+        reviewsToSave.add({
+          ...payload,
+          'orderId': orderId,
+          'order_id': orderId,
+          'reviewKey': '$orderId:$rowKey',
+          'productId': productId,
+        });
+      }
+    }
+
+    if (reviewsToSave.isEmpty) {
+      reviewsToSave.add({
+        ...payload,
+        'orderId': orderId,
+        'order_id': orderId,
+        'reviewKey': '$orderId:order',
+      });
+    }
+
+    for (final entry in reviewsToSave) {
+      await _reviewStorage.saveReview(widget.userId, entry);
+    }
+
+    if (!mounted) return;
+    final updatedReviews = await _reviewStorage.getReviews(widget.userId);
+    if (!mounted) return;
+    setState(() {
+      _reviews = updatedReviews;
+      order['isReviewed'] = true;
+      order['hasReview'] = true;
+    });
+  }
+
   List<Map<String, dynamic>> _orderItems(Map<String, dynamic> order) {
     final rawItems = order['chi_tiet'] ?? order['chiTiet'];
     if (rawItems is! List) return const [];
@@ -2017,49 +2081,99 @@ class _OrderListScreenState extends State<OrderListScreen>
           final canReorder =
               statusStage == OrderStatusStage.cancelled ||
               statusStage == OrderStatusStage.delivered;
+          final isDelivered = statusStage == OrderStatusStage.delivered;
           final items = _orderItems(order);
 
           return Card(
-            child: ListTile(
-              onTap: () => _openDetail(order),
-              title: Text('$code · ${_statusLabel(status)}'),
-              subtitle: Column(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (statusStage == OrderStatusStage.delivering && !isPickup)
-                    _ShipperCard(order: order, compact: true),
-                  _buildOrderProgress(status, compact: true),
-                  if (statusStage == OrderStatusStage.delivering && !isPickup)
-                    _buildDeliveryRouteTimeline(order, compact: true),
-                  const SizedBox(height: 6),
-                  ...summaryLines.map(Text.new),
-                  if (items.isNotEmpty) ...[
-                    const Divider(height: 16),
-                    ...items.map(
-                      (item) => _buildOrderItemPreview(item, compact: true),
+                  InkWell(
+                    onTap: () => _openDetail(order),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '$code · ${_statusLabel(status)}',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            const Icon(Icons.chevron_right),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        if (statusStage == OrderStatusStage.delivering &&
+                            !isPickup)
+                          _ShipperCard(order: order, compact: true),
+                        _buildOrderProgress(status, compact: true),
+                        if (statusStage == OrderStatusStage.delivering &&
+                            !isPickup)
+                          _buildDeliveryRouteTimeline(order, compact: true),
+                        const SizedBox(height: 6),
+                        ...summaryLines.map(Text.new),
+                        if (items.isNotEmpty) ...[
+                          const Divider(height: 16),
+                          ...items.map(
+                            (item) =>
+                                _buildOrderItemPreview(item, compact: true),
+                          ),
+                        ],
+                        _buildDeliveryInfoCard(order, compact: true),
+                        if (_voucherReceipt(order) != null)
+                          _buildVoucherReceipt(order, compact: true),
+                        _buildShippingVoucherReceipt(order, compact: true),
+                        const SizedBox(height: 6),
+                        Text('Tổng: ${_formatVndValue(total)}'),
+                        const SizedBox(height: 8),
+                        _buildPaymentInfoCard(order, compact: true),
+                      ],
+                    ),
+                  ),
+                  if (canCancel || canReorder || isDelivered) ...[
+                    const SizedBox(height: 10),
+                    Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        if (canCancel)
+                          TextButton(
+                            onPressed: () => _confirmCancel(order),
+                            child: const Text('Hủy'),
+                          ),
+                        if (isDelivered)
+                          OrderReviewActionButton(
+                            order: {
+                              ...order,
+                              'status': 'delivered',
+                              'code': code,
+                              'items': items,
+                            },
+                            reviews: _reviews,
+                            compact: true,
+                            onSubmitReview: (payload) =>
+                                _saveReviewPayload(order, payload),
+                            onReviewSaved: (_) => _loadOrders(),
+                          ),
+                        if (canReorder)
+                          TextButton.icon(
+                            onPressed: () => _reorderOrder(order),
+                            icon: const Icon(Icons.replay),
+                            label: const Text('Mua lại'),
+                          ),
+                      ],
                     ),
                   ],
-                  _buildDeliveryInfoCard(order, compact: true),
-                  if (_voucherReceipt(order) != null)
-                    _buildVoucherReceipt(order, compact: true),
-                  _buildShippingVoucherReceipt(order, compact: true),
-                  Text('Tổng: ${_formatVndValue(total)}'),
-                  const SizedBox(height: 8),
-                  _buildPaymentInfoCard(order, compact: true),
                 ],
               ),
-              trailing: canCancel
-                  ? TextButton(
-                      onPressed: () => _confirmCancel(order),
-                      child: const Text('Hủy'),
-                    )
-                  : canReorder
-                  ? TextButton.icon(
-                      onPressed: () => _reorderOrder(order),
-                      icon: const Icon(Icons.replay),
-                      label: const Text('Mua lại'),
-                    )
-                  : const Icon(Icons.chevron_right),
             ),
           );
         },
@@ -2388,6 +2502,42 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     }
   }
 
+  Future<void> _openReviewFromDetail() async {
+    final order = _order;
+    if (order == null) return;
+    final code =
+        (order['ma_don_hang'] ??
+                order['ma_don'] ??
+                order['maDon'] ??
+                '#${widget.orderId}')
+            .toString();
+    final mappedItems = _items
+        .map(
+          (row) => <String, dynamic>{
+            'name': (row['ten_san_pham'] ?? row['tenSanPham'] ?? 'Sản phẩm')
+                .toString(),
+            'quantity': row['so_luong'] ?? row['soLuong'] ?? 1,
+          },
+        )
+        .toList();
+
+    await Navigator.of(context).push<Map<String, dynamic>>(
+      MaterialPageRoute(
+        builder: (_) => OrderReviewScreen(
+          order: {
+            ...order,
+            'id': widget.orderId,
+            'code': code,
+            'items': mappedItems,
+          },
+        ),
+      ),
+    );
+    if (mounted) {
+      await _loadDetail();
+    }
+  }
+
   String _formatDateTime(dynamic value) {
     final formatted = formatOrderDateTime(value?.toString());
     return formatted.isEmpty ? (value?.toString() ?? '') : formatted;
@@ -2456,6 +2606,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     final statusStage = orderStatusStage(status);
     final canCancel = statusStage == OrderStatusStage.pending;
     final isCancelled = statusStage == OrderStatusStage.cancelled;
+    final isDelivered = statusStage == OrderStatusStage.delivered;
     final isPickup = _carrierCode(_order ?? const {}) == 'PICKUP';
     final isDelivering =
         statusStage == OrderStatusStage.delivering && !isPickup;
@@ -2606,6 +2757,14 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Text('Hủy đơn hàng'),
+                    ),
+                  ],
+                  if (isDelivered) ...[
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: _openReviewFromDetail,
+                      icon: const Icon(Icons.star_rate_rounded),
+                      label: const Text('Đánh giá đơn hàng'),
                     ),
                   ],
                   if (isCancelled) ...[
