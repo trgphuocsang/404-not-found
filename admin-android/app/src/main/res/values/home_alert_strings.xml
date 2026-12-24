@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_alert_title">Cảnh báo kho</string>
+    <string name="home_alert_low">Tồn thấp</string>
+    <string name="home_alert_low_caption">Sản phẩm dưới mức tối thiểu</string>
+    <string name="home_alert_expiry">Lô cận hạn</string>
+    <string name="home_alert_expiry_caption">Trong 7 ngày và đã hết hạn</string>
+    <string name="home_alert_loading">Đang tải…</string>
+    <string name="home_alert_error">Không tải được cảnh báo</string>
+    <string name="home_alert_close">Đóng</string>
+    <string name="home_alert_empty">Không có cảnh báo.</string>
+    <string name="home_alert_low_row">%1$s · %2$s\nTồn khả dụng %3$s · Tối thiểu %4$s</string>
+    <string name="home_alert_expiry_row">%1$s · %2$s\nHạn sử dụng %3$s · Còn %4$s đơn vị</string>
+</resources>
+

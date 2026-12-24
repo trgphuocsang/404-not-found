@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="product_add">Thêm sản phẩm</string>
+    <string name="product_edit">Sửa</string>
+    <string name="product_delete">Xóa</string>
+    <string name="product_code">Mã sản phẩm (để trống sẽ tự tạo)</string>
+    <string name="product_barcode">Mã vạch *</string>
+    <string name="product_name_required">Tên sản phẩm *</string>
+    <string name="product_unit_required">Đơn vị tính *</string>
+    <string name="product_price_required">Giá bán *</string>
+    <string name="product_minimum_stock">Mức tồn tối thiểu</string>
+    <string name="product_description">Mô tả</string>
+    <string name="product_choose_image">Chọn ảnh</string>
+    <string name="product_image_upload_pending">Ảnh được chọn xem trước. Cần API upload của TV1 để lưu ảnh lên server.</string>
+    <string name="product_image_url">URL ảnh đã tải lên (nếu có)</string>
+    <string name="product_active">Đang bán</string>
+    <string name="product_select_category">Chọn danh mục *</string>
+    <string name="product_required_error">Vui lòng nhập trường bắt buộc</string>
+    <string name="product_image_not_uploaded">Chưa lưu ảnh: cần API upload của TV1. Các thông tin sản phẩm chưa được gửi.</string>
+    <string name="product_confirm_delete">Bạn có chắc muốn xóa %1$s?</string>
+    <string name="product_delete_blocked">Sản phẩm đã phát sinh lô hàng hoặc đơn hàng. Hãy chuyển sản phẩm sang Ngừng bán.</string>
+    <string name="product_save_success">Đã lưu sản phẩm</string>
+    <string name="product_delete_success">Đã xóa sản phẩm</string>
+</resources>
+

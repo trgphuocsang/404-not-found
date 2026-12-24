@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">App Admin Bách Hóa</string>
+    <string name="app_name">Nhóm 404 • Admin Bách Hóa</string>
     <string name="connection_title">Nhóm 404 • Android Admin</string>
     <string name="connection_initial">Chưa kiểm tra kết nối backend</string>
     <string name="check_connection">Kiểm tra kết nối</string>
@@ -44,14 +44,25 @@
     <string name="home_stocktaking">Kiểm kê</string>
     <string name="home_alerts">Cảnh báo kho</string>
     <string name="home_sales">Bán tại quầy</string>
+    <string name="home_sales_caption">Tạo đơn bán hàng nhanh</string>
     <string name="home_orders">Đơn giao hàng</string>
     <string name="home_reports">Báo cáo</string>
     <string name="home_promotions">Khuyến mãi</string>
 
     <string name="feature_pending">Chức năng đang được phát triển</string>
     <string name="logout_button">Đăng xuất</string>
+    <string name="cancel">Hủy</string>
+    <string name="profile_title">Tôi</string>
+    <string name="profile_account">Tài khoản và vai trò đang đăng nhập</string>
+    <string name="profile_theme">Giao diện</string>
+    <string name="theme_system">Theo thiết bị</string>
+    <string name="theme_light">Sáng</string>
+    <string name="theme_dark">Tối</string>
+    <string name="profile_about">Bách Hóa Admin · Nhóm 404</string>
+    <string name="profile_logout_confirm">Bạn có muốn đăng xuất khỏi tài khoản này?</string>
+    <string name="back">Quay lại</string>
+    <string name="home_shortcuts">Chức năng quản lý</string>
     <string name="session_checking">Đang kiểm tra phiên đăng nhập…</string>
-    <string name="session_valid">Phiên đăng nhập hợp lệ</string>
     <string name="session_http_error">Không kiểm tra được phiên, mã HTTP %1$d</string>
     <string name="session_network_error">Không kết nối được máy chủ. Nhấn để thử lại.</string>
     <string name="session_retry">Kiểm tra lại phiên</string>
@@ -63,6 +74,7 @@
     <string name="state_retry">Thử lại</string>
     <string name="state_success">Tải dữ liệu thành công</string>
 <!--    Sản phẩm-->
+    <string name="product_image_description">Ảnh sản phẩm</string>
     <string name="product_code_format">Mã sản phẩm: %1$s</string>
     <string name="product_stock_format">Tồn kho: %1$d</string>
     <string name="product_price_unknown">Chưa có giá</string>
