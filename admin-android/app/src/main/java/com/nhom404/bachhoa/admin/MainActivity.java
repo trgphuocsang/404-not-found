@@ -30,6 +30,7 @@ public class MainActivity extends NavigationActivity {
     private Button btnRetrySession;
     private LinearLayout menuContainer;
     private HomeAlertsController homeAlerts;
+    private boolean sessionValidated;
 
     private Call<JsonObject> sessionCall;
 
@@ -67,8 +68,7 @@ public class MainActivity extends NavigationActivity {
             openLogin();
             return;
         }
-        checkSession();
-        if (homeAlerts != null) homeAlerts.refresh();
+        if (!sessionValidated) checkSession();
     }
 
     private void checkSession() {
@@ -128,6 +128,7 @@ public class MainActivity extends NavigationActivity {
 
                 sessionManager.saveSession(requestToken, role);
                 setupRoleMenu(role);
+                sessionValidated = true;
                 tvSessionStatus.setVisibility(View.GONE);
                 menuContainer.setVisibility(View.VISIBLE);
             }
