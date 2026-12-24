@@ -2,6 +2,7 @@ package com.nhom404.bachhoa.admin;
 
 import android.view.View;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
 
@@ -30,6 +31,7 @@ final class HomeAlertsController {
     private Call<JsonObject> lowCall;
     private Call<JsonObject> expiryCall;
     private Call<JsonObject> detailCall;
+    private Call<JsonObject> cancelLotCall;
     private AlertDialog dialog;
     private boolean lowFailed;
     private boolean expiryFailed;
@@ -131,9 +133,11 @@ final class HomeAlertsController {
                 }
                 JsonArray rows = body.getAsJsonArray("danhSach");
                 List<String> labels = new ArrayList<>();
+                List<JsonObject> items = new ArrayList<>();
                 for (JsonElement row : rows) {
                     if (!row.isJsonObject()) continue;
                     JsonObject item = row.getAsJsonObject();
+                    items.add(item);
                     if (expiry) {
                         String date = field(item, "han_su_dung");
                         if (date.length() >= 10) date = date.substring(0, 10);
@@ -152,7 +156,9 @@ final class HomeAlertsController {
                         .setTitle(title)
                         .setNegativeButton(R.string.home_alert_close, null);
                 if (labels.isEmpty()) builder.setMessage(R.string.home_alert_empty);
-                else builder.setItems(labels.toArray(new String[0]), (d, which) -> {});
+                else builder.setItems(labels.toArray(new String[0]), (d, which) -> {
+                    if (expiry && which < items.size()) confirmExpiredLotCancellation(items.get(which));
+                });
                 dialog = builder.show();
                 refresh();
             }
@@ -160,6 +166,53 @@ final class HomeAlertsController {
             @Override
             public void onFailure(Call<JsonObject> call, Throwable error) {
                 if (!call.isCanceled() && alive() && detailCall == call) showDetailError(expiry);
+            }
+        });
+    }
+
+    private void confirmExpiredLotCancellation(JsonObject lot) {
+        String remainingDays = field(lot, "so_ngay_con_lai");
+        int days;
+        try { days = Integer.parseInt(remainingDays); }
+        catch (NumberFormatException invalid) { return; }
+        if (days > 0 || "DA_HUY".equals(field(lot, "trang_thai"))) {
+            Toast.makeText(activity, "Chỉ có thể hủy lô đã hết hạn.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String batchCode = field(lot, "ma_lo");
+        new MaterialAlertDialogBuilder(activity)
+                .setTitle("Xác nhận hủy lô hết hạn")
+                .setMessage("Hủy " + batchCode + " (" + field(lot, "ten_san_pham")
+                        + ")? Số lượng còn sẽ được đưa về 0 và ghi phiếu hủy.")
+                .setNegativeButton("Quay lại", null)
+                .setPositiveButton("Hủy lô", (confirm, which) -> cancelExpiredLot(lot))
+                .show();
+    }
+
+    private void cancelExpiredLot(JsonObject lot) {
+        if (!alive()) return;
+        if (cancelLotCall != null) cancelLotCall.cancel();
+        JsonObject body = new JsonObject();
+        body.addProperty("nguyenNhan", "HET_HAN");
+        cancelLotCall = api().cancelLot(lot.get("lo_hang_id").getAsInt(), body);
+        cancelLotCall.enqueue(new Callback<JsonObject>() {
+            @Override public void onResponse(Call<JsonObject> call, Response<JsonObject> response) {
+                if (call.isCanceled() || !alive()) return;
+                if (!response.isSuccessful()) {
+                    Toast.makeText(activity, "Không hủy được lô (HTTP " + response.code() + ").",
+                            Toast.LENGTH_LONG).show();
+                    return;
+                }
+                Toast.makeText(activity, "Đã hủy lô hết hạn và ghi phiếu hủy.", Toast.LENGTH_LONG).show();
+                refresh();
+                showDetails(true);
+            }
+            @Override public void onFailure(Call<JsonObject> call, Throwable error) {
+                if (!call.isCanceled() && alive()) {
+                    Toast.makeText(activity, "Chưa rõ kết quả hủy. Hãy tải lại cảnh báo trước khi thử lại.",
+                            Toast.LENGTH_LONG).show();
+                    refresh();
+                }
             }
         });
     }
@@ -187,6 +240,7 @@ final class HomeAlertsController {
     void dispose() {
         cancelCounts();
         if (detailCall != null) detailCall.cancel();
+        if (cancelLotCall != null) cancelLotCall.cancel();
         if (dialog != null) dialog.dismiss();
     }
 }
