@@ -1,13 +1,9 @@
 package com.nhom404.bachhoa.admin;
 
 import android.content.Intent;
-import android.graphics.RenderEffect;
-import android.graphics.Shader;
-import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
-import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -20,12 +16,9 @@ import androidx.activity.EdgeToEdge;
 import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
-import androidx.core.view.GravityCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
-import androidx.drawerlayout.widget.DrawerLayout;
 
-import com.google.android.material.navigation.NavigationView;
 import com.google.gson.JsonObject;
 import com.nhom404.bachhoa.admin.network.ApiClient;
 import com.nhom404.bachhoa.admin.session.SessionManager;
@@ -41,8 +34,6 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvSessionStatus;
     private Button btnRetrySession;
     private LinearLayout menuContainer;
-    private DrawerLayout drawerLayout;
-    private NavigationView navigationView;
     private HomeAlertsController homeAlerts;
 
     private Call<JsonObject> sessionCall;
@@ -60,37 +51,6 @@ public class MainActivity extends AppCompatActivity {
 
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_main);
-
-        // Mở menu
-        drawerLayout = findViewById(R.id.main);
-        navigationView = findViewById(R.id.navigationView);
-
-        findViewById(R.id.btnOpenDrawer).setOnClickListener(view ->
-                drawerLayout.openDrawer(GravityCompat.START)
-        );
-
-        // Gắn sự kiện cho sidebar
-        navigationView.setNavigationItemSelectedListener(item -> {
-            int id = item.getItemId();
-
-            drawerLayout.closeDrawer(GravityCompat.START);
-
-            if (id == R.id.navHome) {
-                // Đang ở trang chính, đóng sidebar là đủ.
-            } else if (id == R.id.navProducts) {
-                startActivity(new Intent(
-                        MainActivity.this,
-                        ProductListActivity.class
-                ));
-            } else if (id == R.id.navSales) {
-                startActivity(new Intent(
-                        MainActivity.this,
-                        PosActivity.class
-                ));
-            }
-
-            return true;
-        });
 
         // Xử lý giao diện, tránh bị tràn
         View content = findViewById(R.id.mainContent);
@@ -126,42 +86,11 @@ public class MainActivity extends AppCompatActivity {
 
         btnRetrySession.setOnClickListener(view -> checkSession());
 
-        // Thực hiện chức năng btnLogout
-        View header = navigationView.getHeaderView(0);
-        ImageButton btnLogout = header.findViewById(R.id.btnLogout);
-
+        Button btnLogout = findViewById(R.id.btnLogout);
         btnLogout.setOnClickListener(view -> {
             sessionManager.clearSession();
             openLogin();
         });
-
-        // Blur background cho sidebar
-        View pageContent = drawerLayout.getChildAt(0);
-        drawerLayout.addDrawerListener(
-                new DrawerLayout.SimpleDrawerListener() {
-                    @Override
-                    public void onDrawerSlide(View drawerView, float slideOffset) {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            float radius = 15f * slideOffset;
-
-                            pageContent.setRenderEffect(
-                                    RenderEffect.createBlurEffect(
-                                            radius,
-                                            radius,
-                                            Shader.TileMode.CLAMP
-                                    )
-                            );
-                        }
-                    }
-
-                    @Override
-                    public void onDrawerClosed(View drawerView) {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            pageContent.setRenderEffect(null);
-                        }
-                    }
-                }
-        );
     }
 
     @Override
@@ -234,7 +163,6 @@ public class MainActivity extends AppCompatActivity {
                 }
 
                 sessionManager.saveSession(requestToken, role);
-                updateDrawerHeader(body, role);
                 setupRoleMenu(role);
                 tvSessionStatus.setText(R.string.session_valid);
                 menuContainer.setVisibility(View.VISIBLE);
@@ -286,17 +214,6 @@ public class MainActivity extends AppCompatActivity {
 
         boolean isOwner = "CHU_CUA_HANG".equals(role);
         boolean isSalesStaff = "NHAN_VIEN_BAN_HANG".equals(role);
-
-        if (navigationView.getMenu().findItem(R.id.navProducts) != null) {
-            navigationView.getMenu()
-                    .findItem(R.id.navProducts)
-                    .setVisible(isOwner);
-        }
-        if (navigationView.getMenu().findItem(R.id.navSales) != null) {
-            navigationView.getMenu()
-                    .findItem(R.id.navSales)
-                    .setVisible(isSalesStaff);
-        }
 
         if (isOwner) {
             roleLabel = R.string.home_owner;
@@ -372,16 +289,6 @@ public class MainActivity extends AppCompatActivity {
 
     private int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
-    }
-
-    private void updateDrawerHeader(JsonObject body, String role) {
-        View header = navigationView.getHeaderView(0);
-
-        TextView tvDrawerUser = header.findViewById(R.id.tvDrawerUser);
-        TextView tvDrawerRole = header.findViewById(R.id.tvDrawerRole);
-
-        tvDrawerUser.setText(readString(body, "ho_ten"));
-        tvDrawerRole.setText(role);
     }
 
     private void openLogin() {
