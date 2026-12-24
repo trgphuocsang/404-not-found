@@ -39,6 +39,7 @@ public class MainActivity extends NavigationActivity {
         ((TextView) findViewById(R.id.tvHomeRole)).setText(getString(R.string.home_role, getString(label)));
         findViewById(R.id.btnHomeLogout).setOnClickListener(v -> logout());
         findViewById(R.id.btnHomeBatches).setOnClickListener(v -> startActivity(new Intent(this, BatchesActivity.class)));
+        findViewById(R.id.btnHomeStocktake).setOnClickListener(v -> startActivity(new Intent(this, StocktakeActivity.class)));
         findViewById(R.id.btnRetrySession).setOnClickListener(v -> checkSession());
         if ("CHU_CUA_HANG".equals(role)) {
             findViewById(R.id.btnHomeCategories).setVisibility(View.VISIBLE);

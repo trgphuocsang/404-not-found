@@ -42,6 +42,7 @@
         <activity android:name=".CategoryActivity" android:exported="false" />
         <activity android:name=".SupplierActivity" android:exported="false" />
         <activity android:name=".BatchesActivity" android:exported="false" />
+        <activity android:name=".StocktakeActivity" android:exported="false" />
     </application>
 
 </manifest>

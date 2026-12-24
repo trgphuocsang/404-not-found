@@ -26,5 +26,7 @@
         android:text="@string/home_suppliers" />
     <Button android:id="@+id/btnHomeBatches" android:layout_width="wrap_content"
         android:layout_height="wrap_content" android:text="@string/home_batches" />
+    <Button android:id="@+id/btnHomeStocktake" android:layout_width="wrap_content"
+        android:layout_height="wrap_content" android:text="@string/home_stocktaking" />
 </LinearLayout>
 </ScrollView>
