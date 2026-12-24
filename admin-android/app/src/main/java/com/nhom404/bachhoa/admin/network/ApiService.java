@@ -65,4 +65,13 @@ public interface ApiService {
             @Query("limit") Integer limit,
             @Query("offset") Integer offset
     );
+
+    @POST("san-pham")
+    Call<JsonObject> createProduct(@Body JsonObject body);
+
+    @PUT("san-pham/{id}")
+    Call<JsonObject> updateProduct(@Path("id") int id, @Body JsonObject body);
+
+    @DELETE("san-pham/{id}")
+    Call<JsonObject> deleteProduct(@Path("id") int id);
 }

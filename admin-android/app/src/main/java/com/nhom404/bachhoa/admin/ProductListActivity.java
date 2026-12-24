@@ -1,7 +1,20 @@
 package com.nhom404.bachhoa.admin;
 
 import android.os.Bundle;
+import android.content.Intent;
+import android.net.Uri;
+import android.widget.ArrayAdapter;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.Spinner;
+import android.widget.Toast;
 import android.widget.TextView;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.gson.JsonObject;
+import java.util.ArrayList;
 import com.nhom404.bachhoa.admin.ui.ContentStateView;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -27,6 +40,34 @@ public class ProductListActivity extends NavigationActivity {
     private ContentStateView contentState;
     private LinearLayout productContainer;
     private Call<List<Product>> productCall;
+    private Call<List<JsonObject>> categoriesCall;
+    private Call<JsonObject> mutationCall;
+    private String lastKeyword;
+    private Uri selectedImageUri;
+    private ImageView formImagePreview;
+    private TextView formImageNote;
+    private final ActivityResultLauncher<Intent> imagePicker =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() != RESULT_OK || result.getData() == null
+                        || result.getData().getData() == null) return;
+                Uri uri = result.getData().getData();
+                int grantFlags = result.getData().getFlags()
+                        & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                try {
+                    getContentResolver().takePersistableUriPermission(uri, grantFlags);
+                } catch (SecurityException ignored) {
+                    // Preview remains available for the current screen session.
+                }
+                selectedImageUri = uri;
+                if (formImagePreview != null) {
+                    Glide.with(this).load(uri).centerCrop()
+                            .placeholder(android.R.drawable.ic_menu_gallery)
+                            .into(formImagePreview);
+                }
+                if (formImageNote != null) {
+                    formImageNote.setText(R.string.product_image_upload_pending);
+                }
+            });
     @Override
     protected int getTabId() { return R.id.navProducts; }
 
@@ -42,6 +83,8 @@ public class ProductListActivity extends NavigationActivity {
         productContainer = findViewById(
                 R.id.productContainer
         );
+
+        findViewById(R.id.btnAddProduct).setOnClickListener(v -> openProductForm(null));
 
         loadProducts(null);
 
@@ -72,6 +115,7 @@ public class ProductListActivity extends NavigationActivity {
     }
 
     private void loadProducts(String keyword) {
+        lastKeyword = keyword;
         if (productCall != null) {
             productCall.cancel();
         }
@@ -83,7 +127,7 @@ public class ProductListActivity extends NavigationActivity {
         // 2. Tạo yêu cầu lấy sản phẩm
         productCall = ApiClient
                 .getApiService(this)
-                .getProducts(null, 50, 0);
+                .getProducts(keyword, 50, 0);
 
         // 3. Nhận kết quả bất đồng bộ
         productCall.enqueue(new Callback<List<Product>>() {
@@ -154,6 +198,217 @@ public class ProductListActivity extends NavigationActivity {
         });
     }
 
+    private void openProductForm(Product product) {
+        if (categoriesCall != null) categoriesCall.cancel();
+        categoriesCall = ApiClient.getApiService(this).getCategories();
+        categoriesCall.enqueue(new Callback<List<JsonObject>>() {
+            @Override
+            public void onResponse(Call<List<JsonObject>> call, Response<List<JsonObject>> response) {
+                if (call.isCanceled() || isFinishing() || isDestroyed()) return;
+                if (!response.isSuccessful() || response.body() == null || response.body().isEmpty()) {
+                    Toast.makeText(ProductListActivity.this,
+                            "Không tải được danh mục để lập sản phẩm.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                showProductForm(product, response.body());
+            }
+
+            @Override
+            public void onFailure(Call<List<JsonObject>> call, Throwable error) {
+                if (!call.isCanceled() && !isFinishing() && !isDestroyed()) {
+                    Toast.makeText(ProductListActivity.this,
+                            "Không tải được danh mục. Hãy thử lại.", Toast.LENGTH_LONG).show();
+                }
+            }
+        });
+    }
+
+    private void showProductForm(Product product, List<JsonObject> categories) {
+        View form = getLayoutInflater().inflate(R.layout.dialog_product, null);
+        EditText code = form.findViewById(R.id.productCode);
+        EditText barcode = form.findViewById(R.id.productBarcode);
+        EditText name = form.findViewById(R.id.productName);
+        Spinner categorySpinner = form.findViewById(R.id.productCategory);
+        EditText unit = form.findViewById(R.id.productUnit);
+        EditText price = form.findViewById(R.id.productPrice);
+        EditText minimum = form.findViewById(R.id.productMinimumStock);
+        EditText description = form.findViewById(R.id.productDescription);
+        EditText imageUrl = form.findViewById(R.id.productImageUrl);
+        CheckBox active = form.findViewById(R.id.productActive);
+        formImagePreview = form.findViewById(R.id.productImagePreview);
+        formImageNote = form.findViewById(R.id.productImageNote);
+
+        List<Integer> categoryIds = new ArrayList<>();
+        List<String> categoryNames = new ArrayList<>();
+        categoryNames.add(getString(R.string.product_select_category));
+        categoryIds.add(-1);
+        for (JsonObject category : categories) {
+            categoryIds.add(category.get("id").getAsInt());
+            categoryNames.add(category.get("ten_danh_muc").getAsString());
+        }
+        categorySpinner.setAdapter(new ArrayAdapter<>(this,
+                android.R.layout.simple_spinner_dropdown_item, categoryNames));
+
+        if (product != null) {
+            code.setText(product.getCode());
+            barcode.setText(product.getBarcode());
+            name.setText(product.getName());
+            unit.setText(product.getUnit());
+            price.setText(product.getPrice());
+            minimum.setText(String.valueOf(product.getMinimumStock()));
+            description.setText(product.getDescription());
+            imageUrl.setText(product.getImageUrl());
+            active.setChecked("DANG_BAN".equals(product.getStatus()));
+            for (int i = 1; i < categoryIds.size(); i++) {
+                if (categoryIds.get(i) == product.getCategoryId()) {
+                    categorySpinner.setSelection(i);
+                    break;
+                }
+            }
+            if (product.getImageUrl() != null && !product.getImageUrl().isEmpty()) {
+                Glide.with(this).load(product.getImageUrl())
+                        .placeholder(android.R.drawable.ic_menu_gallery).centerCrop()
+                        .into(formImagePreview);
+            }
+        } else {
+            active.setChecked(true);
+        }
+        selectedImageUri = null;
+
+        form.findViewById(R.id.btnChooseProductImage).setOnClickListener(v -> {
+            Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            pick.setType("image/*");
+            pick.addCategory(Intent.CATEGORY_OPENABLE);
+            pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+            imagePicker.launch(pick);
+        });
+
+        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle(product == null ? R.string.product_add : R.string.product_edit)
+                .setView(form)
+                .setNegativeButton("Hủy", null)
+                .setPositiveButton("Lưu", null)
+                .create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(v -> {
+                    String productCode = code.getText().toString().trim();
+                    String productBarcode = barcode.getText().toString().trim();
+                    String productName = name.getText().toString().trim();
+                    String productUnit = unit.getText().toString().trim();
+                    String priceText = price.getText().toString().trim();
+                    String minimumText = minimum.getText().toString().trim();
+                    if (selectedImageUri != null) {
+                        Toast.makeText(this, R.string.product_image_not_uploaded, Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    if (productBarcode.isEmpty() || productName.isEmpty()
+                            || productUnit.isEmpty() || priceText.isEmpty()
+                            || categorySpinner.getSelectedItemPosition() == 0) {
+                        Toast.makeText(this, R.string.product_required_error, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    if (productCode.length() > 30 || productBarcode.length() > 50
+                            || productName.length() > 180 || productUnit.length() > 30) {
+                        Toast.makeText(this, "Kiểm tra độ dài mã, mã vạch, tên và đơn vị tính.", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    double salePrice;
+                    int minimumStock;
+                    try {
+                        salePrice = Double.parseDouble(priceText);
+                        minimumStock = minimumText.isEmpty() ? 10 : Integer.parseInt(minimumText);
+                    if (!Double.isFinite(salePrice) || salePrice < 0 || minimumStock < 0) {
+                        throw new NumberFormatException();
+                    }
+                    } catch (NumberFormatException invalid) {
+                        Toast.makeText(this, "Giá bán và tồn tối thiểu phải là số không âm.", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    JsonObject body = new JsonObject();
+                    if (!productCode.isEmpty()) body.addProperty("maSanPham", productCode);
+                    body.addProperty("maVach", productBarcode);
+                    body.addProperty("danhMucId", categoryIds.get(categorySpinner.getSelectedItemPosition()));
+                    body.addProperty("tenSanPham", productName);
+                    body.addProperty("donViTinh", productUnit);
+                    body.addProperty("giaBan", salePrice);
+                    body.addProperty("tonToiThieu", minimumStock);
+                    body.addProperty("moTa", description.getText().toString().trim());
+                    body.addProperty("hinhAnh", imageUrl.getText().toString().trim());
+                    body.addProperty("trangThai", active.isChecked() ? "DANG_BAN" : "NGUNG_BAN");
+                    mutationCall = product == null
+                            ? ApiClient.getApiService(this).createProduct(body)
+                            : ApiClient.getApiService(this).updateProduct(product.getId(), body);
+                    saveProduct(dialog);
+                }));
+        dialog.show();
+    }
+
+    private void saveProduct(AlertDialog dialog) {
+        Button save = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        save.setEnabled(false);
+        mutationCall.enqueue(new Callback<JsonObject>() {
+            @Override
+            public void onResponse(Call<JsonObject> call, Response<JsonObject> response) {
+                if (call.isCanceled() || isFinishing() || isDestroyed()) return;
+                save.setEnabled(true);
+                if (!response.isSuccessful()) {
+                    Toast.makeText(ProductListActivity.this,
+                            response.code() == 409 ? "Mã sản phẩm hoặc mã vạch đã tồn tại."
+                                    : "Không lưu được sản phẩm (HTTP " + response.code() + ").",
+                            Toast.LENGTH_LONG).show();
+                    return;
+                }
+                dialog.dismiss();
+                Toast.makeText(ProductListActivity.this, R.string.product_save_success, Toast.LENGTH_SHORT).show();
+                loadProducts(lastKeyword);
+            }
+
+            @Override
+            public void onFailure(Call<JsonObject> call, Throwable error) {
+                if (call.isCanceled() || isFinishing() || isDestroyed()) return;
+                save.setEnabled(true);
+                Toast.makeText(ProductListActivity.this,
+                        "Chưa nhận được kết quả lưu. Tải lại danh sách để kiểm tra.",
+                        Toast.LENGTH_LONG).show();
+                loadProducts(lastKeyword);
+            }
+        });
+    }
+
+    private void confirmDelete(Product product) {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.product_delete)
+                .setMessage(getString(R.string.product_confirm_delete, product.getName()))
+                .setNegativeButton("Hủy", null)
+                .setPositiveButton(R.string.product_delete, (dialog, which) -> {
+                    mutationCall = ApiClient.getApiService(this).deleteProduct(product.getId());
+                    mutationCall.enqueue(new Callback<JsonObject>() {
+                        @Override
+                        public void onResponse(Call<JsonObject> call, Response<JsonObject> response) {
+                            if (call.isCanceled() || isFinishing() || isDestroyed()) return;
+                            if (!response.isSuccessful()) {
+                                Toast.makeText(ProductListActivity.this,
+                                        response.code() == 409 ? R.string.product_delete_blocked
+                                                : R.string.state_error, Toast.LENGTH_LONG).show();
+                                return;
+                            }
+                            Toast.makeText(ProductListActivity.this, R.string.product_delete_success,
+                                    Toast.LENGTH_SHORT).show();
+                            loadProducts(lastKeyword);
+                        }
+
+                        @Override
+                        public void onFailure(Call<JsonObject> call, Throwable error) {
+                            if (!call.isCanceled() && !isFinishing() && !isDestroyed()) {
+                                Toast.makeText(ProductListActivity.this, R.string.state_error,
+                                        Toast.LENGTH_LONG).show();
+                            }
+                        }
+                    });
+                })
+                .show();
+    }
+
     private void renderProducts(List<Product> products) {
 
         productContainer.removeAllViews();
@@ -198,12 +453,7 @@ public class ProductListActivity extends NavigationActivity {
 
             name.setText(product.getName());
 
-            code.setText(
-                    getString(
-                            R.string.product_code_format,
-                            product.getCode()
-                    )
-            );
+            code.setText(product.getCode());
 
             price.setText(
                     formatPrice(product.getPrice())
@@ -217,6 +467,8 @@ public class ProductListActivity extends NavigationActivity {
             );
 
             productContainer.addView(item);
+            item.findViewById(R.id.btnEditProduct).setOnClickListener(v -> openProductForm(product));
+            item.findViewById(R.id.btnDeleteProduct).setOnClickListener(v -> confirmDelete(product));
         }
     }
 
@@ -251,6 +503,8 @@ public class ProductListActivity extends NavigationActivity {
         if (productCall != null) {
             productCall.cancel();
         }
+        if (categoriesCall != null) categoriesCall.cancel();
+        if (mutationCall != null) mutationCall.cancel();
 
         super.onDestroy();
     }

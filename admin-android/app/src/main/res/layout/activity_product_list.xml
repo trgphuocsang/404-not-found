@@ -42,6 +42,14 @@
             android:paddingEnd="16dp"
             android:singleLine="true"
             android:textSize="14sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnAddProduct"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/product_add" />
+
         <include layout="@layout/view_content_state" />
         <LinearLayout
             android:id="@+id/productContainer"
