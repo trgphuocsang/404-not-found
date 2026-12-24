@@ -30,11 +30,11 @@
             android:insetBottom="0dp"
             android:minWidth="0dp"
             android:minHeight="0dp"
-            android:padding="10dp"
+            android:padding="10dp" android:gravity="center"
             android:contentDescription="@string/back"
             app:backgroundTint="?attr/colorSurfaceContainerLow"
             app:cornerRadius="22dp"
-            app:icon="@drawable/ic_arrow_back"
+            app:icon="@drawable/ic_arrow_back" app:iconGravity="textStart"
             app:iconTint="?attr/colorOnSurface"
             app:strokeColor="?attr/colorOutlineVariant" />
 
