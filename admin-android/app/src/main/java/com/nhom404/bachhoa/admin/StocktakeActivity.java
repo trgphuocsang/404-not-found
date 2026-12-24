@@ -1,6 +1,8 @@
 package com.nhom404.bachhoa.admin;
 
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.text.InputType;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -12,6 +14,7 @@ import android.widget.LinearLayout;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.widget.ScrollView;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
@@ -41,14 +44,33 @@ public class StocktakeActivity extends AppCompatActivity {
     private StocktakeAdapter adapter;
     private Call<List<JsonObject>> listCall, lotCall;
     private Call<JsonObject> saveCall;
+    private View activeForm;
+    private Spinner activeLotSpinner;
+    private EditText activeQuantity;
+    private EditText activeReason;
+    private CheckBox activeUpdateStock;
+    private Bundle pendingFormRestore;
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState); setContentView(R.layout.activity_stocktake);
         findViewById(R.id.stocktakeBack).setOnClickListener(v -> finish());
-        findViewById(R.id.stocktakeAdd).setOnClickListener(v -> openForm());
+        findViewById(R.id.stocktakeAdd).setOnClickListener(v -> openForm(null));
         state = new ContentStateView(findViewById(R.id.stateContainer));
         list = findViewById(R.id.stocktakeList); list.setLayoutManager(new LinearLayoutManager(this));
         adapter = new StocktakeAdapter(); list.setAdapter(adapter); load();
+        if (savedInstanceState != null && savedInstanceState.getBoolean("stocktake_form_open")) {
+            openForm(savedInstanceState);
+        }
+    }
+    @Override protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (activeForm == null && pendingFormRestore != null) { outState.putAll(pendingFormRestore); return; }
+        if (activeForm == null) return;
+        outState.putBoolean("stocktake_form_open", true);
+        outState.putInt("stocktake_lot_position", activeLotSpinner.getSelectedItemPosition());
+        outState.putString("stocktake_quantity", activeQuantity.getText().toString());
+        outState.putString("stocktake_reason", activeReason.getText().toString());
+        outState.putBoolean("stocktake_update", activeUpdateStock.isChecked());
     }
     private boolean inactive() { return isFinishing() || isDestroyed(); }
     private String value(JsonObject row, String key) {
@@ -69,7 +91,8 @@ public class StocktakeActivity extends AppCompatActivity {
             }
         });
     }
-    private void openForm() {
+    private void openForm(Bundle restore) {
+        pendingFormRestore = restore;
         if (lotCall != null) lotCall.cancel();
         lotCall = ApiClient.getApiService(this).getLots();
         lotCall.enqueue(new Callback<List<JsonObject>>() {
@@ -79,20 +102,25 @@ public class StocktakeActivity extends AppCompatActivity {
                 lots.clear();
                 for (JsonObject lot : r.body()) if (!"DA_HUY".equals(value(lot, "trang_thai"))) lots.add(lot);
                 if (lots.isEmpty()) { toast("Không có lô hàng đang hoạt động để kiểm kê."); return; }
-                showForm();
+                showForm(pendingFormRestore);
+                pendingFormRestore = null;
             }
             @Override public void onFailure(Call<List<JsonObject>> c, Throwable e) {
                 if (!c.isCanceled() && !inactive()) toast("Không tải được lô hàng. Hãy thử lại.");
             }
         });
     }
-    private void showForm() {
+    private void showForm(Bundle restore) {
         LinearLayout form = new LinearLayout(this); form.setOrientation(LinearLayout.VERTICAL);
         int pad = Math.round(22 * getResources().getDisplayMetrics().density); form.setPadding(pad, pad, pad, pad);
         Spinner spinner = new Spinner(this); List<String> choices = new ArrayList<>();
         for (JsonObject lot : lots) choices.add(value(lot, "ma_lo") + " · " + value(lot, "ten_san_pham")
                 + " (sổ: " + value(lot, "so_luong_con") + ")");
         spinner.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, choices)); form.addView(spinner);
+        if (restore != null) {
+            int position = restore.getInt("stocktake_lot_position", 0);
+            if (position >= 0 && position < spinner.getCount()) spinner.setSelection(position);
+        }
         TextInputLayout quantityBox = new TextInputLayout(this, null, com.google.android.material.R.attr.textInputOutlinedStyle);
         quantityBox.setHint("Số lượng thực tế"); TextInputEditText quantity = new TextInputEditText(quantityBox.getContext());
         quantity.setInputType(InputType.TYPE_CLASS_NUMBER); quantityBox.addView(quantity);
@@ -102,10 +130,48 @@ public class StocktakeActivity extends AppCompatActivity {
         reasonBox.setHint("Lý do chênh lệch (tùy chọn)"); TextInputEditText reason = new TextInputEditText(reasonBox.getContext());
         reasonBox.addView(reason); form.addView(reasonBox, lp);
         CheckBox updateStock = new CheckBox(this); updateStock.setText("Cập nhật tồn kho theo số lượng thực tế"); form.addView(updateStock);
+        if (restore != null) {
+            quantity.setText(restore.getString("stocktake_quantity", ""));
+            reason.setText(restore.getString("stocktake_reason", ""));
+            updateStock.setChecked(restore.getBoolean("stocktake_update", false));
+        }
+        TextView difference = new TextView(this); difference.setTextColor(getColor(android.R.color.darker_gray));
+        difference.setPadding(0, pad / 3, 0, pad / 3); form.addView(difference);
+        Runnable updateDifference = () -> {
+            JsonObject selectedLot = lots.get(spinner.getSelectedItemPosition());
+            String actualText = quantity.getText().toString().trim();
+            if (actualText.isEmpty()) {
+                difference.setText("Số lượng sổ sách: " + value(selectedLot, "so_luong_con") + " · Nhập số thực tế để xem chênh lệch.");
+                return;
+            }
+            try {
+                int delta = Integer.parseInt(actualText) - selectedLot.get("so_luong_con").getAsInt();
+                difference.setText("Sổ sách: " + value(selectedLot, "so_luong_con") + " · Chênh lệch dự kiến: "
+                        + (delta > 0 ? "+" : "") + delta);
+            } catch (NumberFormatException invalid) {
+                difference.setText("Nhập số nguyên không âm để xem chênh lệch.");
+            }
+        };
+        quantity.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { updateDifference.run(); }
+            @Override public void afterTextChanged(Editable s) { }
+        });
+        spinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) { updateDifference.run(); }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) { }
+        });
+        activeForm = form; activeLotSpinner = spinner; activeQuantity = quantity;
+        activeReason = reason; activeUpdateStock = updateStock;
         TextView note = new TextView(this); note.setText("Nếu bỏ chọn, phiếu lệch sẽ chờ duyệt và tồn kho giữ nguyên.");
         note.setTextColor(getColor(android.R.color.darker_gray)); form.addView(note);
-        AlertDialog dialog = new MaterialAlertDialogBuilder(this).setTitle("Tạo phiếu kiểm kê").setView(form)
+        ScrollView scroll = new ScrollView(this); scroll.addView(form);
+        AlertDialog dialog = new MaterialAlertDialogBuilder(this).setTitle("Tạo phiếu kiểm kê").setView(scroll)
                 .setNegativeButton("Hủy", null).setPositiveButton("Ghi nhận", null).create();
+        dialog.setOnDismissListener(ignored -> {
+            activeForm = null; activeLotSpinner = null; activeQuantity = null;
+            activeReason = null; activeUpdateStock = null;
+        });
         dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             int actual; try { actual = Integer.parseInt(quantity.getText().toString().trim()); }
             catch (NumberFormatException bad) { quantity.setError("Nhập số nguyên không âm"); return; }
@@ -120,7 +186,17 @@ public class StocktakeActivity extends AppCompatActivity {
                 @Override public void onResponse(Call<JsonObject> c, Response<JsonObject> r) {
                     if (c.isCanceled() || inactive()) return;
                     if (!r.isSuccessful()) { dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true); toast("Không tạo được phiếu kiểm kê (HTTP " + r.code() + ")."); return; }
-                    dialog.dismiss(); toast("Đã ghi nhận phiếu kiểm kê."); load();
+                    dialog.dismiss();
+                    JsonObject result = r.body();
+                    if (result == null) { toast("Đã gửi phiếu kiểm kê. Tải lại lịch sử để xem kết quả."); load(); return; }
+                    new MaterialAlertDialogBuilder(StocktakeActivity.this)
+                            .setTitle("Đã ghi nhận kiểm kê")
+                            .setMessage("Số lượng sổ sách: " + value(result, "so_luong_he_thong")
+                                    + "\nSố lượng thực tế: " + value(result, "so_luong_thuc_te")
+                                    + "\nChênh lệch: " + value(result, "chenh_lech")
+                                    + "\nTrạng thái: " + value(result, "trang_thai"))
+                            .setPositiveButton("Đóng", null).show();
+                    load();
                 }
                 @Override public void onFailure(Call<JsonObject> c, Throwable e) {
                     if (!c.isCanceled() && !inactive()) { dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true); toast("Chưa rõ kết quả ghi nhận. Tải lại lịch sử trước khi thử lại."); }
