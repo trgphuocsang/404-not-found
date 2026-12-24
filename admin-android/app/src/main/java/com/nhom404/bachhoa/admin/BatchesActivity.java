@@ -1,6 +1,7 @@
 package com.nhom404.bachhoa.admin;
 
 import android.os.Bundle;
+import android.widget.ScrollView;
 import android.text.InputType;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -44,18 +45,47 @@ public class BatchesActivity extends AppCompatActivity {
     private Call<List<Product>> productCall;
     private Call<List<JsonObject>> supplierCall;
     private Call<JsonObject> saveCall;
+    private Bundle pendingFormRestore;
+    private View activeForm;
+    private Spinner activeProductSpinner;
+    private Spinner activeSupplierSpinner;
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_batches);
         findViewById(R.id.batchesBack).setOnClickListener(v -> finish());
-        findViewById(R.id.batchesAdd).setOnClickListener(v -> openForm());
+        findViewById(R.id.batchesAdd).setOnClickListener(v -> openForm(null));
         state = new ContentStateView(findViewById(R.id.stateContainer));
         list = findViewById(R.id.batchesList);
         list.setLayoutManager(new LinearLayoutManager(this));
         adapter = new BatchAdapter();
         list.setAdapter(adapter);
         loadLots();
+        if (savedInstanceState != null && savedInstanceState.getBoolean("lot_form_open")) {
+            openForm(savedInstanceState);
+        }
+    }
+
+    @Override protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (activeForm == null && pendingFormRestore != null) {
+            outState.putAll(pendingFormRestore);
+            return;
+        }
+        if (activeForm == null) return;
+        outState.putBoolean("lot_form_open", true);
+        outState.putInt("lot_product_position", activeProductSpinner.getSelectedItemPosition());
+        outState.putInt("lot_supplier_position", activeSupplierSpinner.getSelectedItemPosition());
+        saveText(outState, activeForm, "Số lượng nhập", "lot_quantity");
+        saveText(outState, activeForm, "Giá nhập mỗi đơn vị", "lot_cost");
+        saveText(outState, activeForm, "Ngày sản xuất (YYYY-MM-DD, tùy chọn)", "lot_manufactured");
+        saveText(outState, activeForm, "Hạn sử dụng (YYYY-MM-DD)", "lot_expiry");
+        saveText(outState, activeForm, "Ghi chú (tùy chọn)", "lot_note");
+    }
+
+    private void saveText(Bundle state, View form, String hint, String key) {
+        TextInputLayout box = form.findViewWithTag(hint);
+        if (box != null && box.getEditText() != null) state.putString(key, box.getEditText().getText().toString());
     }
 
     private boolean inactive() { return isFinishing() || isDestroyed(); }
@@ -81,7 +111,8 @@ public class BatchesActivity extends AppCompatActivity {
         });
     }
 
-    private void openForm() {
+    private void openForm(Bundle restore) {
+        pendingFormRestore = restore;
         if (productCall != null) productCall.cancel();
         productCall = ApiClient.getApiService(this).getProducts(null, 200, 0);
         productCall.enqueue(new Callback<List<Product>>() {
@@ -95,7 +126,7 @@ public class BatchesActivity extends AppCompatActivity {
                     JsonObject row = new JsonObject(); row.addProperty("id", p.getId()); row.addProperty("name", p.getName());
                     products.add(row);
                 }
-                loadSuppliersAndShowForm();
+                loadSuppliersAndShowForm(pendingFormRestore);
             }
             @Override public void onFailure(Call<List<Product>> call, Throwable error) {
                 if (!call.isCanceled() && !inactive()) toast("Không tải được sản phẩm. Hãy thử lại.");
@@ -103,7 +134,7 @@ public class BatchesActivity extends AppCompatActivity {
         });
     }
 
-    private void loadSuppliersAndShowForm() {
+    private void loadSuppliersAndShowForm(Bundle restore) {
         if (supplierCall != null) supplierCall.cancel();
         supplierCall = ApiClient.getApiService(this).getSuppliers();
         supplierCall.enqueue(new Callback<List<JsonObject>>() {
@@ -112,7 +143,8 @@ public class BatchesActivity extends AppCompatActivity {
                 if (!response.isSuccessful() || response.body() == null || response.body().isEmpty()) {
                     toast("Không tải được nhà cung cấp."); return;
                 }
-                suppliers.clear(); suppliers.addAll(response.body()); showForm();
+                suppliers.clear(); suppliers.addAll(response.body()); showForm(pendingFormRestore);
+                pendingFormRestore = null;
             }
             @Override public void onFailure(Call<List<JsonObject>> call, Throwable error) {
                 if (!call.isCanceled() && !inactive()) toast("Không tải được nhà cung cấp. Hãy thử lại.");
@@ -120,10 +152,12 @@ public class BatchesActivity extends AppCompatActivity {
         });
     }
 
-    private void showForm() {
+    private void showForm(Bundle restore) {
         LinearLayout form = new LinearLayout(this); form.setOrientation(LinearLayout.VERTICAL);
         int pad = Math.round(22 * getResources().getDisplayMetrics().density); form.setPadding(pad, pad, pad, pad);
         Spinner productSpinner = new Spinner(this); Spinner supplierSpinner = new Spinner(this);
+        activeProductSpinner = productSpinner;
+        activeSupplierSpinner = supplierSpinner;
         List<String> productNames = new ArrayList<>();
         for (JsonObject p : products) productNames.add(p.get("name").getAsString());
         List<String> supplierNames = new ArrayList<>();
@@ -136,8 +170,20 @@ public class BatchesActivity extends AppCompatActivity {
         EditText manufactured = field(form, "Ngày sản xuất (YYYY-MM-DD, tùy chọn)", InputType.TYPE_CLASS_TEXT);
         EditText expiry = field(form, "Hạn sử dụng (YYYY-MM-DD)", InputType.TYPE_CLASS_TEXT);
         EditText note = field(form, "Ghi chú (tùy chọn)", InputType.TYPE_CLASS_TEXT);
-        AlertDialog dialog = new MaterialAlertDialogBuilder(this).setTitle("Nhập hàng theo lô").setView(form)
+        restoreText(restore, quantity, "lot_quantity"); restoreText(restore, cost, "lot_cost");
+        restoreText(restore, manufactured, "lot_manufactured"); restoreText(restore, expiry, "lot_expiry");
+        restoreText(restore, note, "lot_note");
+        if (restore != null) {
+            setSpinnerPosition(productSpinner, restore.getInt("lot_product_position", 0));
+            setSpinnerPosition(supplierSpinner, restore.getInt("lot_supplier_position", 0));
+        }
+        activeForm = form;
+        ScrollView scroll = new ScrollView(this); scroll.addView(form);
+        AlertDialog dialog = new MaterialAlertDialogBuilder(this).setTitle("Nhập hàng theo lô").setView(scroll)
                 .setNegativeButton("Hủy", null).setPositiveButton("Lưu phiếu nhập", null).create();
+        dialog.setOnDismissListener(ignored -> {
+            activeForm = null; activeProductSpinner = null; activeSupplierSpinner = null;
+        });
         dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             String qtyText = quantity.getText().toString().trim(); String costText = cost.getText().toString().trim();
             String expiryText = expiry.getText().toString().trim();
@@ -170,9 +216,17 @@ public class BatchesActivity extends AppCompatActivity {
         dialog.show();
     }
 
+    private void restoreText(Bundle state, EditText field, String key) {
+        if (state != null && state.containsKey(key)) field.setText(state.getString(key));
+    }
+
+    private void setSpinnerPosition(Spinner spinner, int position) {
+        if (position >= 0 && position < spinner.getCount()) spinner.setSelection(position);
+    }
+
     private TextView label(String text) { TextView view = new TextView(this); view.setText(text); view.setTextSize(14); view.setPadding(0, 10, 0, 2); return view; }
     private EditText field(LinearLayout parent, String hint, int type) {
-        TextInputLayout box = new TextInputLayout(this, null, com.google.android.material.R.attr.textInputOutlinedStyle); box.setHint(hint);
+        TextInputLayout box = new TextInputLayout(this, null, com.google.android.material.R.attr.textInputOutlinedStyle); box.setHint(hint); box.setTag(hint);
         TextInputEditText input = new TextInputEditText(box.getContext()); input.setInputType(type); box.addView(input);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = Math.round(8 * getResources().getDisplayMetrics().density); parent.addView(box, lp); return input;
@@ -190,8 +244,25 @@ public class BatchesActivity extends AppCompatActivity {
             h.details.setText("Còn: " + text(row, "so_luong_con") + " " + text(row, "don_vi_tinh")
                     + "\nNhà cung cấp: " + text(row, "ten_ncc") + "\nHạn dùng: " + text(row, "han_su_dung")
                     + "\nTrạng thái: " + text(row, "trang_thai"));
+            h.itemView.setOnClickListener(v -> showLotDetails(row));
         }
         @Override public int getItemCount() { return rows.size(); }
+    }
+
+    private void showLotDetails(JsonObject row) {
+        String details = "Mã lô: " + text(row, "ma_lo")
+                + "\nSản phẩm: " + text(row, "ten_san_pham")
+                + "\nSố lượng nhập: " + text(row, "so_luong_nhap")
+                + "\nSố lượng còn: " + text(row, "so_luong_con") + " " + text(row, "don_vi_tinh")
+                + "\nGiá nhập: " + text(row, "gia_nhap")
+                + "\nNgày nhập: " + text(row, "ngay_nhap")
+                + "\nNgày sản xuất: " + text(row, "ngay_san_xuat")
+                + "\nHạn sử dụng: " + text(row, "han_su_dung")
+                + "\nNhà cung cấp: " + text(row, "ten_ncc")
+                + "\nTrạng thái: " + text(row, "trang_thai")
+                + "\nGhi chú: " + text(row, "ghi_chu");
+        new MaterialAlertDialogBuilder(this).setTitle("Chi tiết lô hàng")
+                .setMessage(details).setPositiveButton("Đóng", null).show();
     }
 
     @Override protected void onDestroy() {

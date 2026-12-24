@@ -21,6 +21,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputLayout;
@@ -73,6 +74,15 @@ public abstract class CatalogActivity extends AppCompatActivity {
     private Call<List<JsonObject>> listCall;
     private Call<JsonObject> mutationCall;
     private boolean saving;
+    private AlertDialog formDialog;
+    private EditText[] formInputs;
+    private CheckBox formActive;
+    private JsonObject formItem;
+
+    private static final String STATE_FORM_OPEN = "catalog_form_open";
+    private static final String STATE_FORM_ITEM = "catalog_form_item";
+    private static final String STATE_FORM_VALUES = "catalog_form_values";
+    private static final String STATE_FORM_ACTIVE = "catalog_form_active";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -93,6 +103,13 @@ public abstract class CatalogActivity extends AppCompatActivity {
         adapter = new RowsAdapter();
         list.setAdapter(adapter);
         load();
+        if (savedInstanceState != null && savedInstanceState.getBoolean(STATE_FORM_OPEN)) {
+            String savedItem = savedInstanceState.getString(STATE_FORM_ITEM);
+            JsonObject item = savedItem == null || savedItem.isEmpty()
+                    ? null : JsonParser.parseString(savedItem).getAsJsonObject();
+            showForm(item, savedInstanceState.getStringArrayList(STATE_FORM_VALUES),
+                    savedInstanceState.getBoolean(STATE_FORM_ACTIVE, true));
+        }
     }
 
     private boolean inactive() {
@@ -133,6 +150,10 @@ public abstract class CatalogActivity extends AppCompatActivity {
     }
 
     private void showForm(JsonObject item) {
+        showForm(item, null, item == null || "HOAT_DONG".equals(value(item, "trang_thai")));
+    }
+
+    private void showForm(JsonObject item, ArrayList<String> restoredValues, boolean restoredActive) {
         if (saving) return;
         Field[] specs = fields();
         EditText[] inputs = new EditText[specs.length];
@@ -150,6 +171,9 @@ public abstract class CatalogActivity extends AppCompatActivity {
             EditText input = new TextInputEditText(inputLayout.getContext());
             input.setInputType(field.inputType);
             input.setText(value(item, field.key));
+            if (restoredValues != null && i < restoredValues.size()) {
+                input.setText(restoredValues.get(i));
+            }
             inputs[i] = input;
             LinearLayout.LayoutParams inputParams = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -161,7 +185,9 @@ public abstract class CatalogActivity extends AppCompatActivity {
         CheckBox active = new CheckBox(this);
         active.setText(this instanceof SupplierActivity ? "Đang hợp tác" : "Đang hoạt động");
         active.setMinHeight(dp(48));
-        active.setChecked(item == null || "HOAT_DONG".equals(value(item, "trang_thai")));
+        active.setChecked(restoredValues == null
+                ? item == null || "HOAT_DONG".equals(value(item, "trang_thai"))
+                : restoredActive);
         form.addView(active);
 
         AlertDialog dialog = new MaterialAlertDialogBuilder(this)
@@ -170,6 +196,18 @@ public abstract class CatalogActivity extends AppCompatActivity {
                 .setNegativeButton("Hủy", null)
                 .setPositiveButton("Lưu", null)
                 .create();
+        formDialog = dialog;
+        formInputs = inputs;
+        formActive = active;
+        formItem = item;
+        dialog.setOnDismissListener(ignored -> {
+            if (formDialog == dialog) {
+                formDialog = null;
+                formInputs = null;
+                formActive = null;
+                formItem = null;
+            }
+        });
         dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
                 .setOnClickListener(v -> {
                     if (saving) return;
@@ -210,6 +248,19 @@ public abstract class CatalogActivity extends AppCompatActivity {
                     mutate(call, dialog, "Đã lưu dữ liệu");
                 }));
         dialog.show();
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        if (formDialog != null && formDialog.isShowing() && formInputs != null) {
+            outState.putBoolean(STATE_FORM_OPEN, true);
+            if (formItem != null) outState.putString(STATE_FORM_ITEM, formItem.toString());
+            ArrayList<String> values = new ArrayList<>();
+            for (EditText input : formInputs) values.add(input.getText().toString());
+            outState.putStringArrayList(STATE_FORM_VALUES, values);
+            outState.putBoolean(STATE_FORM_ACTIVE, formActive != null && formActive.isChecked());
+        }
+        super.onSaveInstanceState(outState);
     }
 
     private void confirmDelete(JsonObject item) {

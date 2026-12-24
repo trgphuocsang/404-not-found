@@ -1,6 +1,7 @@
 package com.nhom404.bachhoa.admin;
 
 import android.os.Bundle;
+import android.os.Parcelable;
 import android.content.Intent;
 import android.content.ContentResolver;
 import android.database.Cursor;
@@ -16,9 +17,13 @@ import android.widget.Toast;
 import android.widget.TextView;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.gson.JsonObject;
+import com.google.gson.Gson;
 import java.util.ArrayList;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -27,7 +32,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import com.nhom404.bachhoa.admin.ui.ContentStateView;
 import android.view.View;
-import android.widget.LinearLayout;
+import android.view.ViewGroup;
 import com.nhom404.bachhoa.admin.model.Product;
 import com.nhom404.bachhoa.admin.network.ApiClient;
 import android.view.LayoutInflater;
@@ -51,7 +56,8 @@ import okhttp3.RequestBody;
 
 public class ProductListActivity extends NavigationActivity {
     private ContentStateView contentState;
-    private LinearLayout productContainer;
+    private RecyclerView productList;
+    private ProductAdapter productAdapter;
     private Call<List<Product>> productCall;
     private Call<List<JsonObject>> categoriesCall;
     private Call<JsonObject> mutationCall;
@@ -59,6 +65,10 @@ public class ProductListActivity extends NavigationActivity {
     private final ExecutorService imageReader = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private String lastKeyword;
+    private AlertDialog productFormDialog;
+    private View activeProductForm;
+    private Product activeFormProduct;
+    private Bundle pendingFormRestore;
     private Uri selectedImageUri;
     private ImageView formImagePreview;
     private TextView formImageNote;
@@ -96,9 +106,10 @@ public class ProductListActivity extends NavigationActivity {
                 findViewById(R.id.stateContainer)
         );
 
-        productContainer = findViewById(
-                R.id.productContainer
-        );
+        productList = findViewById(R.id.productList);
+        productList.setLayoutManager(new LinearLayoutManager(this));
+        productAdapter = new ProductAdapter();
+        productList.setAdapter(productAdapter);
 
         findViewById(R.id.btnAddProduct).setOnClickListener(v -> openProductForm(null));
 
@@ -128,6 +139,40 @@ public class ProductListActivity extends NavigationActivity {
                     return false;
                 }
         );
+
+        if (savedInstanceState != null && savedInstanceState.getBoolean("product_form_open")) {
+            pendingFormRestore = savedInstanceState;
+            String productJson = savedInstanceState.getString("product_form_product");
+            Product product = productJson == null ? null : new Gson().fromJson(productJson, Product.class);
+            openProductForm(product);
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (activeProductForm == null) return;
+        outState.putBoolean("product_form_open", true);
+        if (activeFormProduct != null) {
+            outState.putString("product_form_product", new Gson().toJson(activeFormProduct));
+        }
+        saveFormText(outState, activeProductForm, R.id.productCode, "product_code");
+        saveFormText(outState, activeProductForm, R.id.productBarcode, "product_barcode");
+        saveFormText(outState, activeProductForm, R.id.productName, "product_name");
+        saveFormText(outState, activeProductForm, R.id.productUnit, "product_unit");
+        saveFormText(outState, activeProductForm, R.id.productPrice, "product_price");
+        saveFormText(outState, activeProductForm, R.id.productMinimumStock, "product_minimum");
+        saveFormText(outState, activeProductForm, R.id.productDescription, "product_description");
+        saveFormText(outState, activeProductForm, R.id.productImageUrl, "product_image_url");
+        outState.putInt("product_category_position",
+                ((Spinner) activeProductForm.findViewById(R.id.productCategory)).getSelectedItemPosition());
+        outState.putBoolean("product_active",
+                ((CheckBox) activeProductForm.findViewById(R.id.productActive)).isChecked());
+        if (selectedImageUri != null) outState.putString("product_selected_image", selectedImageUri.toString());
+    }
+
+    private void saveFormText(Bundle state, View form, int viewId, String key) {
+        state.putString(key, ((EditText) form.findViewById(viewId)).getText().toString());
     }
 
     private void loadProducts(String keyword) {
@@ -137,7 +182,7 @@ public class ProductListActivity extends NavigationActivity {
         }
 
         // 1. Hiển thị trạng thái đang tải
-        productContainer.setVisibility(View.GONE);
+        productList.setVisibility(View.GONE);
         contentState.showLoading();
 
         // 2. Tạo yêu cầu lấy sản phẩm
@@ -162,7 +207,7 @@ public class ProductListActivity extends NavigationActivity {
 
                 // 4. Backend trả về HTTP không thành công
                 if (!response.isSuccessful()) {
-                    Log.e("ProductList", "HTTP status: " + response.code());
+                    Log.e("NHOM404_ProductList", "HTTP status: " + response.code());
                     contentState.showError(
                             () -> loadProducts(keyword)
                     );
@@ -188,7 +233,7 @@ public class ProductListActivity extends NavigationActivity {
                 // 7. Có dữ liệu
                 contentState.hide();
 
-                productContainer.setVisibility(
+                productList.setVisibility(
                         View.VISIBLE
                 );
 
@@ -226,7 +271,8 @@ public class ProductListActivity extends NavigationActivity {
                             "Không tải được danh mục để lập sản phẩm.", Toast.LENGTH_LONG).show();
                     return;
                 }
-                showProductForm(product, response.body());
+                showProductForm(product, response.body(), pendingFormRestore);
+                pendingFormRestore = null;
             }
 
             @Override
@@ -239,7 +285,7 @@ public class ProductListActivity extends NavigationActivity {
         });
     }
 
-    private void showProductForm(Product product, List<JsonObject> categories) {
+    private void showProductForm(Product product, List<JsonObject> categories, Bundle restore) {
         selectedImageUri = null;
         View form = getLayoutInflater().inflate(R.layout.dialog_product, null);
         EditText code = form.findViewById(R.id.productCode);
@@ -254,6 +300,8 @@ public class ProductListActivity extends NavigationActivity {
         CheckBox active = form.findViewById(R.id.productActive);
         formImagePreview = form.findViewById(R.id.productImagePreview);
         formImageNote = form.findViewById(R.id.productImageNote);
+        activeProductForm = form;
+        activeFormProduct = product;
 
         List<Integer> categoryIds = new ArrayList<>();
         List<String> categoryNames = new ArrayList<>();
@@ -290,6 +338,28 @@ public class ProductListActivity extends NavigationActivity {
         } else {
             active.setChecked(true);
         }
+        if (restore != null) {
+            restoreFormText(restore, code, "product_code");
+            restoreFormText(restore, barcode, "product_barcode");
+            restoreFormText(restore, name, "product_name");
+            restoreFormText(restore, unit, "product_unit");
+            restoreFormText(restore, price, "product_price");
+            restoreFormText(restore, minimum, "product_minimum");
+            restoreFormText(restore, description, "product_description");
+            restoreFormText(restore, imageUrl, "product_image_url");
+            int categoryPosition = restore.getInt("product_category_position", 0);
+            if (categoryPosition >= 0 && categoryPosition < categorySpinner.getCount()) {
+                categorySpinner.setSelection(categoryPosition);
+            }
+            active.setChecked(restore.getBoolean("product_active", true));
+            String selectedImage = restore.getString("product_selected_image");
+            if (selectedImage != null) {
+                selectedImageUri = Uri.parse(selectedImage);
+                Glide.with(this).load(selectedImageUri).centerCrop()
+                        .placeholder(android.R.drawable.ic_menu_gallery).into(formImagePreview);
+                formImageNote.setText(R.string.product_image_upload_pending);
+            }
+        }
         form.findViewById(R.id.btnChooseProductImage).setOnClickListener(v -> {
             Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             pick.setType("image/*");
@@ -304,6 +374,17 @@ public class ProductListActivity extends NavigationActivity {
                 .setNegativeButton("Hủy", null)
                 .setPositiveButton("Lưu", null)
                 .create();
+        productFormDialog = dialog;
+        dialog.setOnDismissListener(ignored -> {
+            if (productFormDialog == dialog) {
+                productFormDialog = null;
+                activeProductForm = null;
+                activeFormProduct = null;
+                formImagePreview = null;
+                formImageNote = null;
+                selectedImageUri = null;
+            }
+        });
         dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
                 .setOnClickListener(v -> {
                     String productCode = code.getText().toString().trim();
@@ -354,6 +435,10 @@ public class ProductListActivity extends NavigationActivity {
                     }
                 }));
         dialog.show();
+    }
+
+    private void restoreFormText(Bundle state, EditText field, String key) {
+        if (state.containsKey(key)) field.setText(state.getString(key));
     }
 
     private void uploadSelectedImage(Uri uri, JsonObject productBody, AlertDialog dialog, Product product) {
@@ -527,66 +612,64 @@ public class ProductListActivity extends NavigationActivity {
     }
 
     private void renderProducts(List<Product> products) {
+        productAdapter.replace(products);
+    }
 
-        productContainer.removeAllViews();
+    private final class ProductAdapter extends RecyclerView.Adapter<ProductAdapter.Holder> {
+        private final List<Product> items = new ArrayList<>();
 
-        LayoutInflater inflater =
-                LayoutInflater.from(this);
+        void replace(List<Product> products) {
+            items.clear();
+            items.addAll(products);
+            notifyDataSetChanged();
+        }
 
-        for (Product product : products) {
+        final class Holder extends RecyclerView.ViewHolder {
+            final ImageView image;
+            final TextView name;
+            final TextView code;
+            final TextView price;
+            final TextView stock;
 
-            View item = inflater.inflate(
-                    R.layout.item_product,
-                    productContainer,
-                    false
-            );
+            Holder(View item) {
+                super(item);
+                image = item.findViewById(R.id.ivProductImage);
+                name = item.findViewById(R.id.tvProductName);
+                code = item.findViewById(R.id.tvProductCode);
+                price = item.findViewById(R.id.tvProductPrice);
+                stock = item.findViewById(R.id.tvProductStock);
+            }
+        }
 
-            ImageView image = item.findViewById(
-                    R.id.ivProductImage
-            );
+        @NonNull
+        @Override
+        public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            View item = LayoutInflater.from(parent.getContext())
+                    .inflate(R.layout.item_product, parent, false);
+            return new Holder(item);
+        }
 
-            Glide.with(this)
+        @Override
+        public void onBindViewHolder(@NonNull Holder holder, int position) {
+            Product product = items.get(position);
+            holder.name.setText(product.getName());
+            holder.code.setText(product.getCode());
+            holder.price.setText(formatPrice(product.getPrice()));
+            holder.stock.setText(getString(R.string.product_stock_format, product.getStock()));
+            Glide.with(holder.image)
                     .load(product.getImageUrl())
                     .placeholder(android.R.drawable.ic_menu_gallery)
                     .error(android.R.drawable.ic_menu_gallery)
                     .centerCrop()
-                    .into(image);
-
-            TextView name = item.findViewById(
-                    R.id.tvProductName
-            );
-
-            TextView code = item.findViewById(
-                    R.id.tvProductCode
-            );
-
-            TextView price = item.findViewById(
-                    R.id.tvProductPrice
-            );
-
-            TextView stock = item.findViewById(
-                    R.id.tvProductStock
-            );
-
-            name.setText(product.getName());
-
-            code.setText(product.getCode());
-
-            price.setText(
-                    formatPrice(product.getPrice())
-            );
-
-            stock.setText(
-                    getString(
-                            R.string.product_stock_format,
-                            product.getStock()
-                    )
-            );
-
-            productContainer.addView(item);
-            item.findViewById(R.id.btnEditProduct).setOnClickListener(v -> openProductForm(product));
-            item.findViewById(R.id.btnDeleteProduct).setOnClickListener(v -> confirmDelete(product));
+                    .into(holder.image);
+            holder.itemView.findViewById(R.id.btnEditProduct)
+                    .setOnClickListener(v -> openProductForm(product));
+            holder.itemView.findViewById(R.id.btnDeleteProduct)
+                    .setOnClickListener(v -> confirmDelete(product));
         }
+
+        @Override
+        public int getItemCount() { return items.size(); }
     }
 
     private String formatPrice(String rawPrice) {
