@@ -12,12 +12,7 @@ import android.view.Gravity;
 import android.view.ViewGroup;
 import com.google.android.material.button.MaterialButton;
 
-import androidx.activity.EdgeToEdge;
 import androidx.annotation.StringRes;
-import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 
 import com.google.gson.JsonObject;
 import com.nhom404.bachhoa.admin.network.ApiClient;
@@ -27,7 +22,10 @@ import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
 
-public class MainActivity extends AppCompatActivity {
+public class MainActivity extends NavigationActivity {
+
+    @Override
+    protected int getTabId() { return R.id.navHome; }
 
     private SessionManager sessionManager;
     private ProgressBar progressSession;
@@ -49,34 +47,7 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        EdgeToEdge.enable(this);
-        setContentView(R.layout.activity_main);
-
-        // Xử lý giao diện, tránh bị tràn
-        View content = findViewById(R.id.mainContent);
-
-        int left = content.getPaddingLeft();
-        int top = content.getPaddingTop();
-        int right = content.getPaddingRight();
-        int bottom = content.getPaddingBottom();
-
-        ViewCompat.setOnApplyWindowInsetsListener(content, (view, insets) -> {
-            Insets bars = insets.getInsets(
-                    WindowInsetsCompat.Type.statusBars()
-                            | WindowInsetsCompat.Type.displayCutout()
-            );
-
-            view.setPadding(
-                    left,
-                    top + bars.top,
-                    right,
-                    bottom
-            );
-
-            return insets;
-        });
-
-        ViewCompat.requestApplyInsets(content);
+        setPageContent(R.layout.activity_main);
 
         progressSession = findViewById(R.id.progressSession);
         tvSessionStatus = findViewById(R.id.tvSessionStatus);
