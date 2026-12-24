@@ -50,8 +50,17 @@
 
     <string name="feature_pending">Chức năng đang được phát triển</string>
     <string name="logout_button">Đăng xuất</string>
+    <string name="cancel">Hủy</string>
+    <string name="profile_title">Tôi</string>
+    <string name="profile_account">Tài khoản và vai trò đang đăng nhập</string>
+    <string name="profile_theme">Giao diện</string>
+    <string name="theme_system">Theo thiết bị</string>
+    <string name="theme_light">Sáng</string>
+    <string name="theme_dark">Tối</string>
+    <string name="profile_about">Bách Hóa Admin · Nhóm 404</string>
+    <string name="profile_logout_confirm">Bạn có muốn đăng xuất khỏi tài khoản này?</string>
+    <string name="home_shortcuts">Chức năng quản lý</string>
     <string name="session_checking">Đang kiểm tra phiên đăng nhập…</string>
-    <string name="session_valid">Phiên đăng nhập hợp lệ</string>
     <string name="session_http_error">Không kiểm tra được phiên, mã HTTP %1$d</string>
     <string name="session_network_error">Không kết nối được máy chủ. Nhấn để thử lại.</string>
     <string name="session_retry">Kiểm tra lại phiên</string>

@@ -4,6 +4,13 @@
     android:orientation="vertical" android:background="?attr/colorSurface"
     android:paddingStart="20dp" android:paddingEnd="20dp" android:paddingTop="8dp">
 
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/productBack"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="wrap_content"
+        android:layout_height="40dp"
+        android:text="Quay lại" />
+
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

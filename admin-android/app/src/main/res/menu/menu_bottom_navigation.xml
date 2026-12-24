@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<menu xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:id="@+id/navHome" android:icon="@drawable/ic_nav_home" android:title="Trang chủ" />
-    <item android:id="@+id/navOrders" android:icon="@drawable/ic_nav_orders" android:title="Đơn hàng" />
-    <item android:id="@+id/navSales" android:icon="@drawable/ic_nav_sales" android:title="@string/home_sales" />
-    <item android:id="@+id/navProducts" android:icon="@drawable/ic_nav_products" android:title="Sản phẩm" />
-    <item android:id="@+id/navProfile" android:icon="@drawable/ic_nav_profile" android:title="Tôi" />
-</menu>

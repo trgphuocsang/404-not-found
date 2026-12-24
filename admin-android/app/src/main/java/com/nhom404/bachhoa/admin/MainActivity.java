@@ -24,9 +24,6 @@ import retrofit2.Response;
 
 public class MainActivity extends NavigationActivity {
 
-    @Override
-    protected int getTabId() { return R.id.navHome; }
-
     private SessionManager sessionManager;
     private ProgressBar progressSession;
     private TextView tvSessionStatus;
@@ -57,11 +54,6 @@ public class MainActivity extends NavigationActivity {
 
         btnRetrySession.setOnClickListener(view -> checkSession());
 
-        Button btnLogout = findViewById(R.id.btnLogout);
-        btnLogout.setOnClickListener(view -> {
-            sessionManager.clearSession();
-            openLogin();
-        });
     }
 
     @Override
@@ -87,6 +79,7 @@ public class MainActivity extends NavigationActivity {
         menuContainer.setVisibility(View.GONE);
         progressSession.setVisibility(View.VISIBLE);
         btnRetrySession.setVisibility(View.GONE);
+        tvSessionStatus.setVisibility(View.VISIBLE);
         tvSessionStatus.setText(R.string.session_checking);
 
         // Ghi nhớ token để bỏ qua phản hồi thuộc phiên cũ
@@ -135,7 +128,7 @@ public class MainActivity extends NavigationActivity {
 
                 sessionManager.saveSession(requestToken, role);
                 setupRoleMenu(role);
-                tvSessionStatus.setText(R.string.session_valid);
+                tvSessionStatus.setVisibility(View.GONE);
                 menuContainer.setVisibility(View.VISIBLE);
             }
 
@@ -198,17 +191,20 @@ public class MainActivity extends NavigationActivity {
             addOrdersFeature();
             addReportsFeature();
             addPromotionsFeature();
+            addProfileFeature();
 
         } else if (isSalesStaff) {
             roleLabel = R.string.home_sales_staff;
 
             addSaleFeature();
             addOrdersFeature();
+            addProfileFeature();
 
         } else {
             roleLabel = R.string.home_delivery_staff;
 
             addOrdersFeature();
+            addProfileFeature();
         }
 
         TextView tvRole = findViewById(R.id.tvRole);
@@ -241,6 +237,10 @@ public class MainActivity extends NavigationActivity {
         addFeatureButton(R.string.home_reports, () -> startActivity(new Intent(this, ReportsActivity.class)));
     }
 
+    private void addProfileFeature() {
+        addFeatureButton(R.string.profile_title, () -> startActivity(new Intent(this, ProfileActivity.class)));
+    }
+
     private void addPendingFeature(@StringRes int titleRes) {
         addFeatureButton(titleRes, () -> Toast.makeText(this, R.string.feature_pending, Toast.LENGTH_SHORT).show());
     }
@@ -251,11 +251,21 @@ public class MainActivity extends NavigationActivity {
         button.setText(titleRes);
         button.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         button.setMinHeight(dp(52));
+        button.setIconResource(iconFor(titleRes));
+        button.setIconPadding(dp(14));
         button.setOnClickListener(view -> action.run());
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         params.bottomMargin = dp(10);
         menuContainer.addView(button, params);
+    }
+
+    private int iconFor(int titleRes) {
+        if (titleRes == R.string.home_products) return R.drawable.ic_nav_products;
+        if (titleRes == R.string.home_orders) return R.drawable.ic_nav_orders;
+        if (titleRes == R.string.home_sales) return R.drawable.ic_nav_sales;
+        if (titleRes == R.string.profile_title) return R.drawable.ic_nav_profile;
+        return R.drawable.ic_nav_home;
     }
 
     private int dp(int value) {

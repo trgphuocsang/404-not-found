@@ -95,12 +95,10 @@ public class ProductListActivity extends NavigationActivity {
                 }
             });
     @Override
-    protected int getTabId() { return R.id.navProducts; }
-
-    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setPageContent(R.layout.activity_product_list);
+        findViewById(R.id.productBack).setOnClickListener(v -> finish());
 
         contentState = new ContentStateView(
                 findViewById(R.id.stateContainer)
