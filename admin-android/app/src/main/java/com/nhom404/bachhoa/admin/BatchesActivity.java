@@ -22,6 +22,7 @@ import com.google.gson.JsonObject;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputLayout;
 import com.google.android.material.textfield.TextInputEditText;
+import com.nhom404.bachhoa.admin.model.Product;
 import com.nhom404.bachhoa.admin.network.ApiClient;
 import com.nhom404.bachhoa.admin.ui.ContentStateView;
 
@@ -40,7 +41,7 @@ public class BatchesActivity extends AppCompatActivity {
     private ContentStateView state;
     private BatchAdapter adapter;
     private Call<List<JsonObject>> listCall;
-    private Call<List<JsonObject>> productCall;
+    private Call<List<Product>> productCall;
     private Call<List<JsonObject>> supplierCall;
     private Call<JsonObject> saveCall;
 
@@ -83,21 +84,20 @@ public class BatchesActivity extends AppCompatActivity {
     private void openForm() {
         if (productCall != null) productCall.cancel();
         productCall = ApiClient.getApiService(this).getProducts(null, 200, 0);
-        productCall.enqueue(new Callback<List<com.nhom404.bachhoa.admin.model.Product>>() {
-            @Override public void onResponse(Call<List<com.nhom404.bachhoa.admin.model.Product>> call,
-                                             Response<List<com.nhom404.bachhoa.admin.model.Product>> response) {
+        productCall.enqueue(new Callback<List<Product>>() {
+            @Override public void onResponse(Call<List<Product>> call, Response<List<Product>> response) {
                 if (call.isCanceled() || inactive()) return;
                 if (!response.isSuccessful() || response.body() == null || response.body().isEmpty()) {
                     toast("Không tải được danh sách sản phẩm."); return;
                 }
                 products.clear();
-                for (com.nhom404.bachhoa.admin.model.Product p : response.body()) {
+                for (Product p : response.body()) {
                     JsonObject row = new JsonObject(); row.addProperty("id", p.getId()); row.addProperty("name", p.getName());
                     products.add(row);
                 }
                 loadSuppliersAndShowForm();
             }
-            @Override public void onFailure(Call<List<com.nhom404.bachhoa.admin.model.Product>> call, Throwable error) {
+            @Override public void onFailure(Call<List<Product>> call, Throwable error) {
                 if (!call.isCanceled() && !inactive()) toast("Không tải được sản phẩm. Hãy thử lại.");
             }
         });
