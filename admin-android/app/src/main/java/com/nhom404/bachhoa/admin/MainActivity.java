@@ -322,7 +322,7 @@ public class MainActivity extends NavigationActivity {
         ImageView icon = new ImageView(this);
         icon.setImageResource(iconFor(titleRes));
         icon.setColorFilter(MaterialColors.getColor(this,
-                com.google.android.material.R.attr.colorPrimary, 0));
+                androidx.appcompat.R.attr.colorPrimary, 0));
         content.addView(icon, new LinearLayout.LayoutParams(dp(36), dp(36)));
         TextView title = new TextView(this);
         title.setGravity(Gravity.CENTER);
