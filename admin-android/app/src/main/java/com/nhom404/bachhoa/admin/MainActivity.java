@@ -12,6 +12,9 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.view.Gravity;
+import android.view.ViewGroup;
+import com.google.android.material.button.MaterialButton;
 
 import androidx.activity.EdgeToEdge;
 import androidx.annotation.StringRes;
@@ -331,61 +334,44 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void addFeature(@StringRes int titleRes, Class<?> activityClass) {
-        Button button = new Button(this);
-        button.setText(titleRes);
-        button.setOnClickListener(view ->
-                startActivity(new Intent(MainActivity.this, activityClass))
-        );
-        menuContainer.addView(button);
+        addFeatureButton(titleRes, () -> startActivity(new Intent(this, activityClass)));
     }
 
     private void addSaleFeature() {
-        Button button = new Button(this);
-        button.setText(R.string.home_sales);
-        button.setOnClickListener(view ->
-                startActivity(new Intent(MainActivity.this, PosActivity.class))
-        );
-        menuContainer.addView(button);
+        addFeatureButton(R.string.home_sales, () -> startActivity(new Intent(this, PosActivity.class)));
     }
 
     private void addOrdersFeature() {
-        Button button = new Button(this);
-        button.setText(R.string.home_orders);
-        button.setOnClickListener(view ->
-                startActivity(new Intent(MainActivity.this, OrdersActivity.class))
-        );
-        menuContainer.addView(button);
+        addFeatureButton(R.string.home_orders, () -> startActivity(new Intent(this, OrdersActivity.class)));
     }
 
     private void addPromotionsFeature() {
-        Button button = new Button(this);
-        button.setText(R.string.home_promotions);
-        button.setOnClickListener(view ->
-                startActivity(new Intent(MainActivity.this, PromotionsActivity.class))
-        );
-        menuContainer.addView(button);
+        addFeatureButton(R.string.home_promotions, () -> startActivity(new Intent(this, PromotionsActivity.class)));
     }
 
     private void addReportsFeature() {
-        Button button = new Button(this);
-        button.setText(R.string.home_reports);
-        button.setOnClickListener(view ->
-                startActivity(new Intent(MainActivity.this, ReportsActivity.class))
-        );
-        menuContainer.addView(button);
+        addFeatureButton(R.string.home_reports, () -> startActivity(new Intent(this, ReportsActivity.class)));
     }
 
     private void addPendingFeature(@StringRes int titleRes) {
-        Button button = new Button(this);
+        addFeatureButton(titleRes, () -> Toast.makeText(this, R.string.feature_pending, Toast.LENGTH_SHORT).show());
+    }
+
+    private void addFeatureButton(@StringRes int titleRes, Runnable action) {
+        MaterialButton button = new MaterialButton(this, null,
+                com.google.android.material.R.attr.materialButtonOutlinedStyle);
         button.setText(titleRes);
-        button.setOnClickListener(view ->
-                Toast.makeText(
-                        this,
-                        R.string.feature_pending,
-                        Toast.LENGTH_SHORT
-                ).show()
-        );
-        menuContainer.addView(button);
+        button.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        button.setMinHeight(dp(52));
+        button.setOnClickListener(view -> action.run());
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.bottomMargin = dp(10);
+        menuContainer.addView(button, params);
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     private void updateDrawerHeader(JsonObject body, String role) {

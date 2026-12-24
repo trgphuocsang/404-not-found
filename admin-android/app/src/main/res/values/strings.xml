@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">App Admin Bách Hóa</string>
+    <string name="app_name">Nhóm 404 • Admin Bách Hóa</string>
     <string name="connection_title">Nhóm 404 • Android Admin</string>
     <string name="connection_initial">Chưa kiểm tra kết nối backend</string>
     <string name="check_connection">Kiểm tra kết nối</string>

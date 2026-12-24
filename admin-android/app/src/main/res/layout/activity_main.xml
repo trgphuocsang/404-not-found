@@ -19,8 +19,8 @@
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:background="@android:color/transparent"
-            android:paddingStart="1dp"
-            android:paddingEnd="1dp">
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp">
 
             <TextView
                 android:id="@+id/btnOpenDrawer"
@@ -47,12 +47,17 @@
             android:id="@+id/tvRole"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp" />
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginEnd="16dp"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="14sp" />
 
         <ProgressBar
             android:id="@+id/progressSession"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
             android:layout_marginTop="16dp"
             android:visibility="gone" />
 
@@ -60,12 +65,16 @@
             android:id="@+id/tvSessionStatus"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginEnd="16dp"
             android:layout_marginTop="8dp" />
 
         <Button
             android:id="@+id/btnRetrySession"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginEnd="16dp"
             android:text="@string/session_retry" />
 
         <ScrollView
