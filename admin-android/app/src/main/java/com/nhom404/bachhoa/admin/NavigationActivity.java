@@ -47,11 +47,13 @@ public abstract class NavigationActivity extends AppCompatActivity {
             else if (id == R.id.navProducts) destination = ProductListActivity.class;
             else if (id == R.id.navProfile) destination = ProfileActivity.class;
             else if (id == R.id.navSales) {
-                startActivity(new Intent(this, PosActivity.class));
+                Intent intent = new Intent(this, PosActivity.class);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);
+                startActivity(intent);
                 return false;
             } else return false;
             Intent intent = new Intent(this, destination);
-            intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+            intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_NO_ANIMATION);
             startActivity(intent);
             return false;
         });

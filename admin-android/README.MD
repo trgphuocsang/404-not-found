@@ -53,4 +53,11 @@ public class ProfileActivity extends NavigationActivity {
 
 Đăng ký Activity trong `AndroidManifest.xml`. Khi thêm mục mới, cập nhật menu, icon và nhánh chuyển màn hình trong `NavigationActivity`. Navbar hiện tối đa 5 mục.
 
-`OrdersActivity` và `ProductListActivity` dùng navbar chung. `PosActivity` mở riêng, không có navbar. Giữ logic nghiệp vụ trong Activity tương ứng.
+`MainActivity`, `OrdersActivity` và `ProductListActivity` dùng navbar chung. `PosActivity` vẫn mở riêng theo luồng TV5 hiện có. Giữ logic nghiệp vụ trong Activity tương ứng.
+
+## Giao diện và chuyển tab
+
+- Khung navbar của các màn hình dùng chung vẫn giữ nguyên khi đổi tab; chuyển Activity không dùng hiệu ứng để tránh nội dung mới trượt/chồng lên thanh điều hướng.
+- Các màn hình TV4 dùng khoảng đệm ngoài 18–20dp, card bo góc vừa phải và khoảng cách giữa card 8–12dp để tránh dính sát mép và giảm chiều cao thẻ.
+- TV5: đồng bộ phần đệm của màn hình bán hàng/đơn hàng và thu gọn card đơn để khớp mật độ hiển thị chung. Chỉ đổi trình bày, không đổi luồng nghiệp vụ của TV5.
+- Giao diện TV5 được đối chiếu từ phiên bản `main` mới nhất đã có trong nhánh khi tạo thay đổi này.
