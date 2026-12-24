@@ -15,6 +15,9 @@ import retrofit2.http.POST;
 import retrofit2.http.PUT;
 import retrofit2.http.DELETE;
 import retrofit2.http.Path;
+import retrofit2.http.Multipart;
+import retrofit2.http.Part;
+import okhttp3.MultipartBody;
 
 public interface ApiService {
 
@@ -74,4 +77,8 @@ public interface ApiService {
 
     @DELETE("san-pham/{id}")
     Call<JsonObject> deleteProduct(@Path("id") int id);
+
+    @Multipart
+    @POST("upload")
+    Call<JsonObject> uploadProductImage(@Part MultipartBody.Part file);
 }
