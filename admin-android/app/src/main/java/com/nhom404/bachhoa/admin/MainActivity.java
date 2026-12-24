@@ -139,13 +139,17 @@ public class MainActivity extends AppCompatActivity {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                             float radius = 15f * slideOffset;
 
-                            pageContent.setRenderEffect(
-                                    RenderEffect.createBlurEffect(
-                                            radius,
-                                            radius,
-                                            Shader.TileMode.CLAMP
-                                    )
-                            );
+                            if (radius > 0f) {
+                                pageContent.setRenderEffect(
+                                        RenderEffect.createBlurEffect(
+                                                radius,
+                                                radius,
+                                                Shader.TileMode.CLAMP
+                                        )
+                                );
+                            } else {
+                                pageContent.setRenderEffect(null);
+                            }
                         }
                     }
 
