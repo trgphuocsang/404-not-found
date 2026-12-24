@@ -12,8 +12,41 @@ import retrofit2.Call;
 import retrofit2.http.Body;
 import retrofit2.http.GET;
 import retrofit2.http.POST;
+import retrofit2.http.PUT;
+import retrofit2.http.DELETE;
+import retrofit2.http.Path;
 
 public interface ApiService {
+
+    @GET("canh-bao/ton-thap")
+    Call<JsonObject> getLowStockAlerts();
+
+    @GET("canh-bao/can-han")
+    Call<JsonObject> getExpiryAlerts(@Query("ngay") int days);
+
+    @GET("danh-muc")
+    Call<List<JsonObject>> getCategories();
+
+    @POST("danh-muc")
+    Call<JsonObject> createCategory(@Body JsonObject body);
+
+    @PUT("danh-muc/{id}")
+    Call<JsonObject> updateCategory(@Path("id") int id, @Body JsonObject body);
+
+    @DELETE("danh-muc/{id}")
+    Call<JsonObject> deleteCategory(@Path("id") int id);
+
+    @GET("nha-cung-cap")
+    Call<List<JsonObject>> getSuppliers();
+
+    @POST("nha-cung-cap")
+    Call<JsonObject> createSupplier(@Body JsonObject body);
+
+    @PUT("nha-cung-cap/{id}")
+    Call<JsonObject> updateSupplier(@Path("id") int id, @Body JsonObject body);
+
+    @DELETE("nha-cung-cap/{id}")
+    Call<JsonObject> deleteSupplier(@Path("id") int id);
 
     @GET("health")
     Call<HealthResponse> checkHealth();

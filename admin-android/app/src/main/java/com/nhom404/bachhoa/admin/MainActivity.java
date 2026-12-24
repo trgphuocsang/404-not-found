@@ -16,6 +16,7 @@ import retrofit2.Response;
 public class MainActivity extends NavigationActivity {
     private SessionManager sessionManager;
     private Call<JsonObject> sessionCall;
+    private HomeAlertsController homeAlerts;
 
     @Override
     protected int getTabId() { return R.id.navHome; }
@@ -30,12 +31,22 @@ public class MainActivity extends NavigationActivity {
         }
         setPageContent(R.layout.activity_home);
         String role = sessionManager.getRole();
+        homeAlerts = new HomeAlertsController(this);
+        homeAlerts.setRole(role);
         int label = "CHU_CUA_HANG".equals(role) ? R.string.home_owner
                 : "NHAN_VIEN_BAN_HANG".equals(role) ? R.string.home_sales_staff
                 : R.string.home_delivery_staff;
         ((TextView) findViewById(R.id.tvHomeRole)).setText(getString(R.string.home_role, getString(label)));
         findViewById(R.id.btnHomeLogout).setOnClickListener(v -> logout());
         findViewById(R.id.btnRetrySession).setOnClickListener(v -> checkSession());
+        if ("CHU_CUA_HANG".equals(role)) {
+            findViewById(R.id.btnHomeCategories).setVisibility(View.VISIBLE);
+            findViewById(R.id.btnHomeSuppliers).setVisibility(View.VISIBLE);
+            findViewById(R.id.btnHomeCategories).setOnClickListener(v ->
+                    startActivity(new Intent(this, CategoryActivity.class)));
+            findViewById(R.id.btnHomeSuppliers).setOnClickListener(v ->
+                    startActivity(new Intent(this, SupplierActivity.class)));
+        }
     }
 
     @Override
@@ -47,6 +58,7 @@ public class MainActivity extends NavigationActivity {
             return;
         }
         checkSession();
+        if (homeAlerts != null) homeAlerts.refresh();
     }
 
     void checkSession() {
@@ -76,6 +88,7 @@ public class MainActivity extends NavigationActivity {
                 sessionManager.saveSession(token, role);
                 setSessionMessage("", false);
                 updateNavigationRole();
+                if (homeAlerts != null && homeAlerts.setRole(role)) homeAlerts.refresh();
             }
 
             @Override
@@ -124,6 +137,7 @@ public class MainActivity extends NavigationActivity {
     @Override
     protected void onDestroy() {
         if (sessionCall != null) sessionCall.cancel();
+        if (homeAlerts != null) homeAlerts.dispose();
         super.onDestroy();
     }
 }
