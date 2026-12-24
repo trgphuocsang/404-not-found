@@ -235,7 +235,7 @@ public class MainActivity extends NavigationActivity {
         card.setCardBackgroundColor(MaterialColors.getColor(this,
                 com.google.android.material.R.attr.colorPrimaryContainer, 0));
         card.setStrokeColor(MaterialColors.getColor(this,
-                com.google.android.material.R.attr.colorPrimary, 0));
+                androidx.appcompat.R.attr.colorPrimary, 0));
         card.setStrokeWidth(dp(1));
         card.setClickable(true);
         card.setFocusable(true);
