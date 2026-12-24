@@ -81,4 +81,19 @@ public interface ApiService {
     @Multipart
     @POST("upload")
     Call<JsonObject> uploadProductImage(@Part MultipartBody.Part file);
+
+    @GET("lo-hang")
+    Call<List<JsonObject>> getLots();
+
+    @POST("lo-hang")
+    Call<JsonObject> createLot(@Body JsonObject body);
+
+    @POST("lo-hang/{id}/huy")
+    Call<JsonObject> cancelLot(@Path("id") int id, @Body JsonObject body);
+
+    @GET("kiem-ke")
+    Call<List<JsonObject>> getStocktakes();
+
+    @POST("kiem-ke")
+    Call<JsonObject> createStocktake(@Body JsonObject body);
 }
