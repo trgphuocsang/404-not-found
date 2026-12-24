@@ -1,6 +1,8 @@
 package com.nhom404.bachhoa.admin;
 
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.graphics.drawable.GradientDrawable;
 import android.util.Patterns;
 import android.view.LayoutInflater;
@@ -102,6 +104,12 @@ public abstract class CatalogActivity extends AppCompatActivity {
         list.setLayoutManager(new LinearLayoutManager(this));
         adapter = new RowsAdapter();
         list.setAdapter(adapter);
+        EditText search = findViewById(R.id.catalogSearch);
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { adapter.filter(s.toString()); }
+            @Override public void afterTextChanged(Editable s) { }
+        });
         load();
         if (savedInstanceState != null && savedInstanceState.getBoolean(STATE_FORM_OPEN)) {
             String savedItem = savedInstanceState.getString(STATE_FORM_ITEM);
@@ -134,12 +142,6 @@ public abstract class CatalogActivity extends AppCompatActivity {
                     return;
                 }
                 adapter.replace(response.body());
-                if (response.body().isEmpty()) {
-                    state.showEmpty();
-                    return;
-                }
-                state.hide();
-                list.setVisibility(View.VISIBLE);
             }
 
             @Override
@@ -330,11 +332,25 @@ public abstract class CatalogActivity extends AppCompatActivity {
 
     private class RowsAdapter extends RecyclerView.Adapter<RowsAdapter.Holder> {
         private final List<JsonObject> rows = new ArrayList<>();
+        private final List<JsonObject> allRows = new ArrayList<>();
 
         void replace(List<JsonObject> data) {
+            allRows.clear();
+            allRows.addAll(data);
+            filter(((EditText) findViewById(R.id.catalogSearch)).getText().toString());
+        }
+
+        void filter(String query) {
+            String needle = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
             rows.clear();
-            rows.addAll(data);
+            for (JsonObject item : allRows) {
+                String searchable = (rowTitle(item) + " " + rowDetails(item) + " "
+                        + value(item, "nguoi_lien_he") + " " + value(item, "email")).toLowerCase(java.util.Locale.ROOT);
+                if (searchable.contains(needle)) rows.add(item);
+            }
             notifyDataSetChanged();
+            if (rows.isEmpty()) { list.setVisibility(View.GONE); state.showEmpty(); }
+            else { state.hide(); list.setVisibility(View.VISIBLE); }
         }
 
         class Holder extends RecyclerView.ViewHolder {

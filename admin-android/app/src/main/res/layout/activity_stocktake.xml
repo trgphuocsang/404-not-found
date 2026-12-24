@@ -19,6 +19,11 @@
     <com.google.android.material.button.MaterialButton android:id="@+id/stocktakeAdd"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="16dp" android:text="Tạo phiếu kiểm kê" />
+    <EditText android:id="@+id/stocktakeSearch" android:layout_width="match_parent"
+        android:layout_height="48dp" android:layout_marginTop="8dp"
+        android:background="@drawable/bg_product_search" android:drawableStart="@android:drawable/ic_menu_search"
+        android:drawablePadding="10dp" android:hint="Tìm mã phiếu, lô hoặc sản phẩm"
+        android:inputType="text" android:paddingHorizontal="14dp" android:singleLine="true" />
     <include layout="@layout/view_content_state" />
     <androidx.recyclerview.widget.RecyclerView android:id="@+id/stocktakeList"
         android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"

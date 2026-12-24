@@ -3,6 +3,8 @@ package com.nhom404.bachhoa.admin;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.text.InputType;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -38,6 +40,7 @@ import retrofit2.Response;
 
 public class StocktakeActivity extends AppCompatActivity {
     private final List<JsonObject> rows = new ArrayList<>();
+    private final List<JsonObject> visibleRows = new ArrayList<>();
     private final List<JsonObject> lots = new ArrayList<>();
     private RecyclerView list;
     private ContentStateView state;
@@ -58,6 +61,12 @@ public class StocktakeActivity extends AppCompatActivity {
         state = new ContentStateView(findViewById(R.id.stateContainer));
         list = findViewById(R.id.stocktakeList); list.setLayoutManager(new LinearLayoutManager(this));
         adapter = new StocktakeAdapter(); list.setAdapter(adapter); load();
+        EditText search = findViewById(R.id.stocktakeSearch);
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { applySearch(s.toString()); }
+            @Override public void afterTextChanged(Editable s) { }
+        });
         if (savedInstanceState != null && savedInstanceState.getBoolean("stocktake_form_open")) {
             openForm(savedInstanceState);
         }
@@ -83,13 +92,25 @@ public class StocktakeActivity extends AppCompatActivity {
             @Override public void onResponse(Call<List<JsonObject>> c, Response<List<JsonObject>> r) {
                 if (c.isCanceled() || inactive()) return;
                 if (!r.isSuccessful() || r.body() == null) { state.showError(() -> load()); return; }
-                rows.clear(); rows.addAll(r.body()); adapter.notifyDataSetChanged();
-                if (rows.isEmpty()) { state.showEmpty(); return; } state.hide(); list.setVisibility(View.VISIBLE);
+                rows.clear(); rows.addAll(r.body());
+                applySearch(((EditText) findViewById(R.id.stocktakeSearch)).getText().toString());
             }
             @Override public void onFailure(Call<List<JsonObject>> c, Throwable e) {
                 if (!c.isCanceled() && !inactive()) state.showError(() -> load());
             }
         });
+    }
+    private void applySearch(String query) {
+        String needle = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
+        visibleRows.clear();
+        for (JsonObject row : rows) {
+            String searchable = (value(row, "ma_kiem_ke") + " " + value(row, "ma_lo") + " "
+                    + value(row, "ten_san_pham") + " " + value(row, "trang_thai")).toLowerCase(java.util.Locale.ROOT);
+            if (searchable.contains(needle)) visibleRows.add(row);
+        }
+        adapter.notifyDataSetChanged();
+        if (visibleRows.isEmpty()) { list.setVisibility(View.GONE); state.showEmpty(); }
+        else { state.hide(); list.setVisibility(View.VISIBLE); }
     }
     private void openForm(Bundle restore) {
         pendingFormRestore = restore;
@@ -211,12 +232,12 @@ public class StocktakeActivity extends AppCompatActivity {
             return new Holder(LayoutInflater.from(parent.getContext()).inflate(R.layout.item_batch, parent, false));
         }
         @Override public void onBindViewHolder(@NonNull Holder h, int position) {
-            JsonObject row = rows.get(position); h.name.setText(value(row, "ma_kiem_ke") + " · " + value(row, "ten_san_pham"));
+            JsonObject row = visibleRows.get(position); h.name.setText(value(row, "ma_kiem_ke") + " · " + value(row, "ten_san_pham"));
             h.details.setText("Lô: " + value(row, "ma_lo") + "\nSổ sách: " + value(row, "so_luong_he_thong")
                     + " · Thực tế: " + value(row, "so_luong_thuc_te") + " · Chênh lệch: " + value(row, "chenh_lech")
                     + "\nTrạng thái: " + value(row, "trang_thai") + " · Ngày: " + value(row, "ngay_kiem_ke"));
         }
-        @Override public int getItemCount() { return rows.size(); }
+        @Override public int getItemCount() { return visibleRows.size(); }
     }
     @Override protected void onDestroy() {
         if (listCall != null) listCall.cancel(); if (lotCall != null) lotCall.cancel();

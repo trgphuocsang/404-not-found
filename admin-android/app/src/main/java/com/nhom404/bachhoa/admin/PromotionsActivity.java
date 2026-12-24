@@ -51,6 +51,8 @@ public class PromotionsActivity extends AppCompatActivity implements PromotionsA
     private PromotionRepository repository;
     private PromotionsAdapter adapter;
     private final List<Promotion.NearExpiryBatch> nearExpiryBatches = new ArrayList<>();
+    private final List<Promotion> allPromotions = new ArrayList<>();
+    private boolean showOngoing = true;
 
     private LinearLayout layoutLoading;
     private LinearLayout layoutState;
@@ -76,6 +78,13 @@ public class PromotionsActivity extends AppCompatActivity implements PromotionsA
         layoutState = findViewById(R.id.layoutEmpty);
         tvStateMessage = findViewById(R.id.tvStatus);
         rvPromotions = findViewById(R.id.rvPromotions);
+        com.google.android.material.button.MaterialButtonToggleGroup filter = findViewById(R.id.promotionFilter);
+        filter.check(R.id.promotionOngoing);
+        filter.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
+            if (!isChecked) return;
+            showOngoing = checkedId == R.id.promotionOngoing;
+            renderPromotionFilter();
+        });
 
         Button btnBack = findViewById(R.id.btnBack);
         Button btnAdd = findViewById(R.id.btnAdd);
@@ -125,11 +134,13 @@ public class PromotionsActivity extends AppCompatActivity implements PromotionsA
                 if (isFinishing() || isDestroyed()) return;
                 layoutLoading.setVisibility(View.GONE);
                 if (data == null || data.isEmpty()) {
+                    allPromotions.clear();
                     layoutState.setVisibility(View.VISIBLE);
-                    tvStateMessage.setText("Chưa có khuyến mãi nào");
+                    tvStateMessage.setText(showOngoing ? "Chưa có khuyến mãi đang diễn ra" : "Chưa có khuyến mãi đã kết thúc");
                 } else {
-                    rvPromotions.setVisibility(View.VISIBLE);
-                    adapter.setItems(data);
+                    allPromotions.clear();
+                    allPromotions.addAll(data);
+                    renderPromotionFilter();
                 }
             }
 
@@ -141,6 +152,22 @@ public class PromotionsActivity extends AppCompatActivity implements PromotionsA
                 tvStateMessage.setText("Lỗi mạng: " + message);
             }
         });
+    }
+
+    private void renderPromotionFilter() {
+        List<Promotion> visible = new ArrayList<>();
+        for (Promotion promotion : allPromotions) {
+            if (promotion.isActive() == showOngoing) visible.add(promotion);
+        }
+        adapter.setItems(visible);
+        if (visible.isEmpty()) {
+            rvPromotions.setVisibility(View.GONE);
+            layoutState.setVisibility(View.VISIBLE);
+            tvStateMessage.setText(showOngoing ? "Chưa có khuyến mãi đang diễn ra" : "Chưa có khuyến mãi đã kết thúc");
+        } else {
+            layoutState.setVisibility(View.GONE);
+            rvPromotions.setVisibility(View.VISIBLE);
+        }
     }
 
     private void openFormDialog(Promotion editing, Bundle restoredState) {

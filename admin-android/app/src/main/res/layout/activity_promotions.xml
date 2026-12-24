@@ -60,6 +60,25 @@
             app:cornerRadius="20dp" />
     </LinearLayout>
 
+    <com.google.android.material.button.MaterialButtonToggleGroup
+        android:id="@+id/promotionFilter"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        app:singleSelection="true"
+        app:selectionRequired="true">
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/promotionOngoing"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1"
+            android:checked="true" android:text="Đang diễn ra" android:textAllCaps="false" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/promotionEnded"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1"
+            android:text="Đã kết thúc" android:textAllCaps="false" />
+    </com.google.android.material.button.MaterialButtonToggleGroup>
+
     <LinearLayout
         android:id="@+id/layoutLoading"
         android:layout_width="match_parent"

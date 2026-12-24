@@ -1,6 +1,8 @@
 package com.nhom404.bachhoa.admin;
 
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.widget.ScrollView;
 import android.text.InputType;
 import android.view.LayoutInflater;
@@ -36,6 +38,7 @@ import retrofit2.Response;
 
 public class BatchesActivity extends AppCompatActivity {
     private final List<JsonObject> rows = new ArrayList<>();
+    private final List<JsonObject> visibleRows = new ArrayList<>();
     private final List<JsonObject> products = new ArrayList<>();
     private final List<JsonObject> suppliers = new ArrayList<>();
     private RecyclerView list;
@@ -60,6 +63,12 @@ public class BatchesActivity extends AppCompatActivity {
         list.setLayoutManager(new LinearLayoutManager(this));
         adapter = new BatchAdapter();
         list.setAdapter(adapter);
+        EditText search = findViewById(R.id.batchesSearch);
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { applySearch(s.toString()); }
+            @Override public void afterTextChanged(Editable s) { }
+        });
         loadLots();
         if (savedInstanceState != null && savedInstanceState.getBoolean("lot_form_open")) {
             openForm(savedInstanceState);
@@ -101,14 +110,26 @@ public class BatchesActivity extends AppCompatActivity {
                 if (!response.isSuccessful() || response.body() == null) {
                     state.showError(() -> loadLots()); return;
                 }
-                rows.clear(); rows.addAll(response.body()); adapter.notifyDataSetChanged();
-                if (rows.isEmpty()) { state.showEmpty(); return; }
-                state.hide(); list.setVisibility(View.VISIBLE);
+                rows.clear(); rows.addAll(response.body()); applySearch(
+                        ((EditText) findViewById(R.id.batchesSearch)).getText().toString());
             }
             @Override public void onFailure(Call<List<JsonObject>> call, Throwable error) {
                 if (!call.isCanceled() && !inactive()) state.showError(() -> loadLots());
             }
         });
+    }
+
+    private void applySearch(String query) {
+        String needle = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
+        visibleRows.clear();
+        for (JsonObject row : rows) {
+            String searchable = (text(row, "ma_lo") + " " + text(row, "ten_san_pham") + " "
+                    + text(row, "ten_ncc") + " " + text(row, "trang_thai")).toLowerCase(java.util.Locale.ROOT);
+            if (searchable.contains(needle)) visibleRows.add(row);
+        }
+        adapter.notifyDataSetChanged();
+        if (visibleRows.isEmpty()) { list.setVisibility(View.GONE); state.showEmpty(); }
+        else { state.hide(); list.setVisibility(View.VISIBLE); }
     }
 
     private void openForm(Bundle restore) {
@@ -240,13 +261,13 @@ public class BatchesActivity extends AppCompatActivity {
             return new Holder(LayoutInflater.from(parent.getContext()).inflate(R.layout.item_batch, parent, false));
         }
         @Override public void onBindViewHolder(@NonNull Holder h, int position) {
-            JsonObject row = rows.get(position); h.name.setText(text(row, "ma_lo") + " · " + text(row, "ten_san_pham"));
+            JsonObject row = visibleRows.get(position); h.name.setText(text(row, "ma_lo") + " · " + text(row, "ten_san_pham"));
             h.details.setText("Còn: " + text(row, "so_luong_con") + " " + text(row, "don_vi_tinh")
                     + "\nNhà cung cấp: " + text(row, "ten_ncc") + "\nHạn dùng: " + text(row, "han_su_dung")
                     + "\nTrạng thái: " + text(row, "trang_thai"));
             h.itemView.setOnClickListener(v -> showLotDetails(row));
         }
-        @Override public int getItemCount() { return rows.size(); }
+        @Override public int getItemCount() { return visibleRows.size(); }
     }
 
     private void showLotDetails(JsonObject row) {
