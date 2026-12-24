@@ -449,10 +449,10 @@ async function taoDonHangFEFO({
                 diaChiGiao,
                 loaiDon === "TAI_QUAY" ? null : ngayGiaoDuKien,
                 khungGioGiao,
-                loaiDon === "TAI_QUAY" ? null : donViVanChuyen,
+                loaiDon === "TAI_QUAY" ? "NOI_BO" : donViVanChuyen,
                 tongTienHang,
                 tienGiamGiaDon,
-                phiGiao,
+                phiGiaoSauGiam,
                 tongThanhToan,
                 ghiChuDonHang
             ]
