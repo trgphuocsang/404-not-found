@@ -29,6 +29,10 @@ class ProductDetailScreen extends StatefulWidget {
 }
 
 class _ProductDetailScreenState extends State<ProductDetailScreen> {
+  static const Color _greenPrimary = Color(0xFF1B5E20);
+  static const Color _greenAccent = Color(0xFF2E7D32);
+  static const Color _surfaceTint = Color(0xFFF5F8F5);
+
   late final CatalogService _catalogService;
   late final FrequentService _frequentService;
   late ProductModel _product;
@@ -145,7 +149,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         (_product.tinhTrangTon ?? '').toUpperCase() == 'HET_HANG';
 
     return Scaffold(
+      backgroundColor: _surfaceTint,
       appBar: AppBar(
+        backgroundColor: _surfaceTint,
         title: const Text('Chi tiết sản phẩm'),
         actions: [
           IconButton(
@@ -158,40 +164,63 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       body: RefreshIndicator(
         onRefresh: _loadDetail,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
           children: [
-            if (_isLoadingDetail) const LinearProgressIndicator(),
-            const SizedBox(height: 8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: ProductNetworkImage(
-                imageUrl: _product.hinhAnhUrl,
-                height: 240,
-                width: double.infinity,
+            if (_isLoadingDetail) ...[
+              const LinearProgressIndicator(),
+              const SizedBox(height: 8),
+            ],
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE0E7E0)),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: ProductNetworkImage(
+                  imageUrl: _product.hinhAnhUrl,
+                  height: 220,
+                  width: double.infinity,
+                ),
               ),
             ),
             const SizedBox(height: 16),
             Text(
               _product.tenSanPham,
-              style: Theme.of(context).textTheme.titleLarge,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
             ),
-            const SizedBox(height: 8),
-            Row(
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 10,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
                   '${_formatVnd(_product.giaBan)} / ${_product.donViTinh}',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w800,
+                        color: _greenPrimary,
                       ),
                 ),
-                const SizedBox(width: 12),
-                Chip(label: Text(stockStatusLabel(_product.tinhTrangTon))),
+                Chip(
+                  label: Text(stockStatusLabel(_product.tinhTrangTon)),
+                  visualDensity: VisualDensity.compact,
+                ),
               ],
             ),
             if (_product.tenDanhMuc != null &&
                 _product.tenDanhMuc!.trim().isNotEmpty) ...[
               const SizedBox(height: 8),
-              Text('Danh mục: ${_product.tenDanhMuc}'),
+              Text(
+                'Danh mục: ${_product.tenDanhMuc}',
+                style: const TextStyle(color: Colors.black54, fontSize: 13),
+              ),
             ],
             if (_errorMessage != null) ...[
               const SizedBox(height: 12),
@@ -203,34 +232,84 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             const SizedBox(height: 16),
             const Text(
               'Mô tả sản phẩm',
-              style: TextStyle(fontWeight: FontWeight.w600),
+              style: TextStyle(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 6),
-            Text(
-              (_product.moTa?.trim().isNotEmpty ?? false)
-                  ? _product.moTa!.trim()
-                  : 'Chưa có mô tả chi tiết.',
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFE0E7E0)),
+              ),
+              child: Text(
+                (_product.moTa?.trim().isNotEmpty ?? false)
+                    ? _product.moTa!.trim()
+                    : 'Chưa có mô tả chi tiết.',
+                style: const TextStyle(height: 1.4),
+              ),
             ),
-            const SizedBox(height: 24),
-            Row(
+            const SizedBox(height: 20),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const Text('Số lượng:'),
-                IconButton(
-                  onPressed: _quantity > 1
-                      ? () => setState(() => _quantity--)
-                      : null,
-                  icon: const Icon(Icons.remove_circle_outline),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'Số lượng:',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints(
+                        minWidth: 34,
+                        minHeight: 34,
+                      ),
+                      padding: EdgeInsets.zero,
+                      onPressed: _quantity > 1
+                          ? () => setState(() => _quantity--)
+                          : null,
+                      icon: const Icon(Icons.remove_circle_outline, size: 20),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(
+                        '$_quantity',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints(
+                        minWidth: 34,
+                        minHeight: 34,
+                      ),
+                      padding: EdgeInsets.zero,
+                      onPressed: () => setState(() => _quantity++),
+                      icon: const Icon(Icons.add_circle_outline, size: 20),
+                    ),
+                  ],
                 ),
-                Text('$_quantity'),
-                IconButton(
-                  onPressed: () => setState(() => _quantity++),
-                  icon: const Icon(Icons.add_circle_outline),
-                ),
-                const Spacer(),
                 OutlinedButton.icon(
                   onPressed: _isSavingFrequent ? null : _addToFrequent,
-                  icon: const Icon(Icons.repeat),
-                  label: const Text('Lưu mua thường xuyên'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: _greenAccent,
+                    backgroundColor: Colors.white,
+                    side: const BorderSide(color: Color(0xFFB7D4BC)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                  ),
+                  icon: const Icon(Icons.repeat, size: 16),
+                  label: const Text(
+                    'Lưu mua thường xuyên',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ],
             ),
@@ -269,9 +348,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                           );
                         },
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF00897B),
-                    backgroundColor: const Color(0xFFE0F2F1),
-                    side: const BorderSide(color: Color(0xFF00897B)),
+                    foregroundColor: _greenPrimary,
+                    backgroundColor: const Color(0xFFE8F5E9),
+                    side: const BorderSide(color: _greenAccent),
                     minimumSize: const Size.fromHeight(54),
                     padding: const EdgeInsets.symmetric(horizontal: 6),
                   ),
@@ -295,7 +374,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 child: FilledButton(
                   onPressed: isOutOfStock ? null : _buyNow,
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF00897B),
+                    backgroundColor: _greenPrimary,
                     foregroundColor: Colors.white,
                     minimumSize: const Size.fromHeight(54),
                     padding: const EdgeInsets.symmetric(horizontal: 6),

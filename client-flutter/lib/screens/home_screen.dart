@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../models/category.dart';
 import '../models/product.dart';
@@ -8,6 +8,36 @@ import '../services/cart_controller.dart';
 import '../services/catalog_service.dart';
 import '../widgets/product_image.dart';
 import 'product_detail_screen.dart';
+
+class _PromoBannerData {
+  final String badge;
+  final String title;
+  final String subtitle;
+  final String ctaLabel;
+  final double discountPercent;
+  final List<String> keywords;
+  final List<String> categoryHints;
+  final IconData fallbackIcon;
+  final Color gradientStart;
+  final Color gradientEnd;
+  final Color badgeBg;
+  final Color badgeIconColor;
+
+  const _PromoBannerData({
+    required this.badge,
+    required this.title,
+    required this.subtitle,
+    required this.ctaLabel,
+    required this.discountPercent,
+    required this.keywords,
+    required this.categoryHints,
+    required this.fallbackIcon,
+    required this.gradientStart,
+    required this.gradientEnd,
+    required this.badgeBg,
+    required this.badgeIconColor,
+  });
+}
 
 class HomeScreen extends StatefulWidget {
   final UserModel user;
@@ -33,9 +63,70 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   static const int _pageSize = 15;
+  static const Color _promoMidGreen = Color(0xFF2E7D32);
+
+  static const List<_PromoBannerData> _promoBanners = [
+    _PromoBannerData(
+      badge: 'TƯƠI NGON MỖI NGÀY',
+      title: 'ƯU ĐÃI SỮA & CHẾ PHẨM SỮA',
+      subtitle: 'Sữa tươi Vinamilk & TH true MILK',
+      ctaLabel: 'Xem sữa',
+      discountPercent: 0.15,
+      keywords: ['lốc', 'sữa', 'vinamilk', 'th true', 'milo', 'sữa chua'],
+      categoryHints: ['sữa', 'chế phẩm từ sữa'],
+      fallbackIcon: Icons.local_drink_rounded,
+      gradientStart: Color(0xFF1B5E20),
+      gradientEnd: Color(0xFF43A047),
+      badgeBg: Color(0xFFE8F5E9),
+      badgeIconColor: Color(0xFF1B5E20),
+    ),
+    _PromoBannerData(
+      badge: 'GIẢI KHÁT MÁT LẠNH',
+      title: 'ƯU ĐÃI ĐỒ UỐNG',
+      subtitle: 'LaVie, Aquafina, nước ngọt',
+      ctaLabel: 'Xem đồ uống',
+      discountPercent: 0.25,
+      keywords: ['lavie', 'aquafina', 'coca', 'pepsi', 'trà', 'nước', 'lon', 'chai'],
+      categoryHints: ['đồ uống', 'giải khát', 'nước'],
+      fallbackIcon: Icons.local_bar_rounded,
+      gradientStart: Color(0xFF00695C),
+      gradientEnd: Color(0xFF26A69A),
+      badgeBg: Color(0xFFE0F2F1),
+      badgeIconColor: Color(0xFF00695C),
+    ),
+    _PromoBannerData(
+      badge: 'GIỜ VỀ ĂN VẶT',
+      title: 'BÁNH KẸO & ĐỒ ĂN VẶT',
+      subtitle: 'Oreo, Cosy, Solite, snack',
+      ctaLabel: 'Xem ăn vặt',
+      discountPercent: 0.20,
+      keywords: ['gói', 'oreo', 'cosy', 'solite', 'chocopie', 'bánh', 'kẹo', 'snack'],
+      categoryHints: ['bánh', 'kẹo', 'ăn vặt'],
+      fallbackIcon: Icons.shopping_bag_rounded,
+      gradientStart: Color(0xFFD84315),
+      gradientEnd: Color(0xFFFF7043),
+      badgeBg: Color(0xFFFFF3E0),
+      badgeIconColor: Color(0xFFD84315),
+    ),
+    _PromoBannerData(
+      badge: 'TIẾT KIỆM BẾP NHÀ',
+      title: 'GIA VỊ & DẦU ĂN',
+      subtitle: 'Neptune Light, Simply, nước mắm',
+      ctaLabel: 'Xem gia vị',
+      discountPercent: 0.20,
+      keywords: ['bình', 'dầu', 'neptune', 'simply', 'tường an', 'nước mắm', 'gia vị'],
+      categoryHints: ['gia vị', 'dầu ăn'],
+      fallbackIcon: Icons.soup_kitchen_rounded,
+      gradientStart: Color(0xFF827717),
+      gradientEnd: Color(0xFFAFB42B),
+      badgeBg: Color(0xFFFFFDE7),
+      badgeIconColor: Color(0xFF827717),
+    ),
+  ];
 
   final _searchController = TextEditingController();
   final _scrollController = ScrollController();
+  final _promoPageController = PageController(viewportFraction: 0.90);
 
   late final CartController _cartController;
   late final bool _ownsCartController;
@@ -43,8 +134,10 @@ class _HomeScreenState extends State<HomeScreen> {
   List<CategoryModel> _categories = const [];
   int? _selectedCategoryId;
   String _searchQuery = '';
+  int _activePromoIndex = 0;
 
   List<ProductModel> _products = const [];
+  final Map<int, ProductModel> _promoFeaturedProducts = {};
   bool _isLoadingCategories = true;
   bool _isLoadingProducts = true;
   bool _isLoadingMore = false;
@@ -64,6 +157,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     _searchController.dispose();
     _scrollController.dispose();
+    _promoPageController.dispose();
     if (_ownsCartController) {
       _cartController.dispose();
     }
@@ -100,6 +194,78 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     await _loadProducts(loadMore: false);
+    await _preloadPromoProducts();
+  }
+
+  Future<void> _preloadPromoProducts() async {
+    final usedIds = <int>{};
+    for (int i = 0; i < 2 && i < _promoBanners.length; i++) {
+      final current = _findFeaturedProductForPromo(
+        _promoBanners[i],
+        excludedIds: usedIds,
+      );
+      if (current != null) usedIds.add(current.id);
+    }
+
+    // Chỉ nạp ngầm mặc định cho 2 banner cuối (Bánh kẹo & Gia vị/Dầu ăn).
+    for (int i = 2; i < _promoBanners.length; i++) {
+      final promo = _promoBanners[i];
+      final existing = _findFeaturedProductForPromo(promo, excludedIds: usedIds);
+      if (existing != null) {
+        _promoFeaturedProducts[i] = existing;
+        usedIds.add(existing.id);
+        continue;
+      }
+
+      String? catFilter;
+      for (final hint in promo.categoryHints) {
+        for (final cat in _categories) {
+          if (cat.tenDanhMuc.toLowerCase().contains(hint)) {
+            final code = cat.maDanhMuc?.trim() ?? '';
+            catFilter = code.isNotEmpty ? code : cat.id.toString();
+            break;
+          }
+        }
+        if (catFilter != null) break;
+      }
+
+      if (catFilter == null) continue;
+
+      try {
+        final items = await widget.catalogService.getProducts(
+          danhMuc: catFilter,
+          limit: 10,
+          offset: 0,
+        );
+        if (items.isEmpty) continue;
+
+        ProductModel? picked;
+        for (final kw in promo.keywords) {
+          for (final p in items) {
+            if (!usedIds.contains(p.id) &&
+                p.tenSanPham.toLowerCase().contains(kw)) {
+              picked = p;
+              break;
+            }
+          }
+          if (picked != null) break;
+        }
+
+        picked ??= items.firstWhere(
+          (p) => !usedIds.contains(p.id),
+          orElse: () => items.first,
+        );
+
+        _promoFeaturedProducts[i] = picked;
+        usedIds.add(picked.id);
+      } catch (_) {
+        // Bỏ qua nếu lỗi mạng tạm thời; sẽ dùng fallbackIcon.
+      }
+    }
+
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   String? _resolveCategoryFilter() {
@@ -173,6 +339,93 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadProducts(loadMore: false);
   }
 
+  bool _matchesPromoCategory(ProductModel p, _PromoBannerData promo) {
+    final catName = (p.tenDanhMuc ?? '').toLowerCase();
+    for (final hint in promo.categoryHints) {
+      if (catName.contains(hint)) return true;
+    }
+    return false;
+  }
+
+  ProductModel? _findFeaturedProductForPromo(
+    _PromoBannerData promo, {
+    Set<int> excludedIds = const {},
+  }) {
+    if (_products.isEmpty) return null;
+
+    // 1. Ưu tiên từ khóa đặc trưng (ví dụ "bình", "dầu") & chưa trùng với banner trước.
+    for (final kw in promo.keywords) {
+      for (final p in _products) {
+        if (!excludedIds.contains(p.id) &&
+            p.tenSanPham.toLowerCase().contains(kw)) {
+          return p;
+        }
+      }
+    }
+
+    // 2. Sau đó khớp danh mục & chưa trùng.
+    for (final p in _products) {
+      if (!excludedIds.contains(p.id) && _matchesPromoCategory(p, promo)) {
+        return p;
+      }
+    }
+
+    // 3. Nếu đã dùng hết ở banner trước, vẫn cho phép khớp đúng ngành.
+    for (final kw in promo.keywords) {
+      for (final p in _products) {
+        if (p.tenSanPham.toLowerCase().contains(kw)) return p;
+      }
+    }
+    for (final p in _products) {
+      if (_matchesPromoCategory(p, promo)) return p;
+    }
+
+    // 4. Không khớp ngành hàng -> trả về null (không lấy nhầm sản phẩm khác ngành).
+    return null;
+  }
+
+  ProductModel? _resolveBannerProduct(
+    int index, {
+    Set<int> excludedIds = const {},
+  }) {
+    final promo = _promoBanners[index];
+    final fromCatalog = _findFeaturedProductForPromo(
+      promo,
+      excludedIds: excludedIds,
+    );
+    if (index >= 2) {
+      return _promoFeaturedProducts[index] ?? fromCatalog;
+    }
+    return fromCatalog;
+  }
+
+  Set<int> _collectExcludedIdsUpTo(int targetIndex) {
+    final excluded = <int>{};
+    for (int i = 0; i < targetIndex && i < _promoBanners.length; i++) {
+      final prev = _resolveBannerProduct(i, excludedIds: excluded);
+      if (prev != null) excluded.add(prev.id);
+    }
+    return excluded;
+  }
+
+  void _onPromoTap(_PromoBannerData promo, int index) {
+    final excluded = _collectExcludedIdsUpTo(index);
+    final featured = _resolveBannerProduct(index, excludedIds: excluded);
+    if (featured != null) {
+      _openProductDetail(featured);
+      return;
+    }
+
+    for (final hint in promo.categoryHints) {
+      for (final cat in _categories) {
+        if (cat.tenDanhMuc.toLowerCase().contains(hint)) {
+          _onSelectCategory(cat.id);
+          return;
+        }
+      }
+    }
+  }
+
   void _openProductDetail(ProductModel product) {
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -184,6 +437,23 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
+  }
+
+  String _formatUnit(String rawUnit) {
+    final key = rawUnit.trim().toLowerCase();
+    const unitMap = <String, String>{
+      'loc': 'lốc',
+      'hop': 'hộp',
+      'goi': 'gói',
+      'chai': 'chai',
+      'lon': 'lon',
+      'binh': 'bình',
+      'hu': 'hũ',
+      'tui': 'túi',
+      'vi': 'vỉ',
+      'cai': 'cái',
+    };
+    return unitMap[key] ?? rawUnit.trim();
   }
 
   String _formatPrice(double price) {
@@ -256,13 +526,13 @@ class _HomeScreenState extends State<HomeScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
             child: TextField(
               controller: _searchController,
               textInputAction: TextInputAction.search,
               onSubmitted: _onSearchSubmitted,
               decoration: InputDecoration(
-                hintText: 'Tìm kiếm sản phẩm...',
+                hintText: 'Tìm kiếm sản phẩm, đồ ăn, thức...',
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: _searchController.text.isEmpty
                     ? null
@@ -279,6 +549,8 @@ class _HomeScreenState extends State<HomeScreen> {
               onChanged: (_) => setState(() {}),
             ),
           ),
+          _buildPromoCarousel(),
+          const SizedBox(height: 8),
           SizedBox(
             height: 46,
             child: _isLoadingCategories
@@ -314,6 +586,232 @@ class _HomeScreenState extends State<HomeScreen> {
           Expanded(child: _buildProductBody()),
         ],
       ),
+    );
+  }
+
+  Widget _buildPromoCarousel() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          height: 156,
+          child: PageView.builder(
+            controller: _promoPageController,
+            itemCount: _promoBanners.length,
+            onPageChanged: (index) => setState(() => _activePromoIndex = index),
+            itemBuilder: (context, index) {
+              final promo = _promoBanners[index];
+              final excluded = _collectExcludedIdsUpTo(index);
+              final featuredProduct = _resolveBannerProduct(
+                index,
+                excludedIds: excluded,
+              );
+              final discountPercentText =
+                  '-${(promo.discountPercent * 100).round()}%';
+
+              return Padding(
+                padding: const EdgeInsets.only(right: 10),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: Ink(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [promo.gradientStart, promo.gradientEnd],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                      ),
+                      child: InkWell(
+                        onTap: () => _onPromoTap(promo, index),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 11,
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0x2EFFFFFF),
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: Text(
+                                        '${promo.badge} • $discountPercentText',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      promo.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: -0.2,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      promo.subtitle,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Color(0xD9FFFFFF),
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 7),
+                                    Container(
+                                      height: 27,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 11,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            promo.ctaLabel,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: promo.gradientStart,
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 3),
+                                          Icon(
+                                            Icons.chevron_right_rounded,
+                                            size: 14,
+                                            color: promo.gradientStart,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                width: 84,
+                                height: 84,
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(16),
+                                  boxShadow: const [
+                                    BoxShadow(
+                                      color: Color(0x1F000000),
+                                      blurRadius: 6,
+                                      offset: Offset(0, 3),
+                                    ),
+                                  ],
+                                ),
+                                child: Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    if (featuredProduct != null)
+                                      Padding(
+                                        padding: const EdgeInsets.all(6),
+                                        child: ProductNetworkImage(
+                                          imageUrl: featuredProduct.hinhAnhUrl,
+                                          width: 72,
+                                          height: 72,
+                                        ),
+                                      )
+                                    else
+                                      Container(
+                                        width: 84,
+                                        height: 84,
+                                        decoration: BoxDecoration(
+                                          color: promo.badgeBg,
+                                          borderRadius:
+                                              BorderRadius.circular(16),
+                                        ),
+                                        child: Icon(
+                                          promo.fallbackIcon,
+                                          size: 38,
+                                          color: promo.badgeIconColor,
+                                        ),
+                                      ),
+                                    Positioned(
+                                      bottom: 4,
+                                      right: 4,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 5,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFD32F2F),
+                                          borderRadius:
+                                              BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          discountPercentText,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.w900,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: List.generate(_promoBanners.length, (i) {
+            final selected = i == _activePromoIndex;
+            return AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              width: selected ? 16 : 6,
+              height: 6,
+              decoration: BoxDecoration(
+                color: selected ? _promoMidGreen : Colors.black26,
+                borderRadius: BorderRadius.circular(3),
+              ),
+            );
+          }),
+        ),
+      ],
     );
   }
 
@@ -369,35 +867,68 @@ class _HomeScreenState extends State<HomeScreen> {
           }
 
           final product = _products[index];
+          final formattedUnit = _formatUnit(product.donViTinh);
           final subtitleParts = <String>[
             if (product.tenDanhMuc != null && product.tenDanhMuc!.isNotEmpty)
               product.tenDanhMuc!,
-            product.donViTinh,
+            if (formattedUnit.isNotEmpty) formattedUnit,
             stockStatusLabel(product.tinhTrangTon),
           ];
 
           return Card(
-            child: ListTile(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
               onTap: () => _openProductDetail(product),
-              leading: ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: ProductNetworkImage(
-                  imageUrl: product.hinhAnhUrl,
-                  height: 52,
-                  width: 52,
-                ),
-              ),
-              title: Text(
-                product.tenSanPham,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Text(subtitleParts.join(' · ')),
-              trailing: Text(
-                _formatPrice(product.giaBan),
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: Theme.of(context).colorScheme.primary,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: ProductNetworkImage(
+                        imageUrl: product.hinhAnhUrl,
+                        height: 60,
+                        width: 60,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            product.tenSanPham,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            subtitleParts.join(' · '),
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            _formatPrice(product.giaBan),
+                            style: TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.bold,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

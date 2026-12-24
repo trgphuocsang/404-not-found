@@ -128,8 +128,8 @@ class _SessionGateScreenState extends State<SessionGateScreen> {
     if (user == null) {
       return LoginScreen(
         authService: _authService,
-        onLoginSuccess: (loggedInUser) {
-          setState(() => _currentUser = loggedInUser);
+        onLoginSuccess: () {
+          _checkSession();
         },
       );
     }

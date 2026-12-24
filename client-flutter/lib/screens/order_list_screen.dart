@@ -10,6 +10,7 @@ import '../services/cart_controller.dart';
 import '../services/catalog_service.dart';
 import '../services/order_service.dart';
 import '../services/review_storage_service.dart';
+import '../utils/order_date_formatter.dart';
 import '../widgets/product_image.dart';
 import '../widgets/product_recommendation_grid.dart';
 
@@ -757,8 +758,10 @@ Widget _buildDeliveryRouteTimeline(
 }) {
   final rawOrderDate =
       order['ngay_dat'] ?? order['created_at'] ?? order['createdAt'];
-  final orderDate = DateTime.tryParse(rawOrderDate?.toString() ?? '');
-  final pickupEstimate = orderDate?.add(const Duration(minutes: 30));
+  final rawOrderDateStr = rawOrderDate?.toString().trim() ?? '';
+  final orderDate = DateTime.tryParse(rawOrderDateStr);
+  final orderDateVn = orderDate?.toUtc().add(const Duration(hours: 7));
+  final pickupEstimate = orderDateVn?.add(const Duration(minutes: 30));
   final now = DateTime.now();
   final currentTime = DateFormat('HH:mm').format(now);
   final routeEstimate = _deliveryEstimateForOrder(order);
@@ -803,12 +806,13 @@ Widget _buildDeliveryRouteTimeline(
   final expectedLabel = isInnerCity
       ? 'Giao trong ~4 giờ · dự kiến ${DateFormat('HH:mm').format(routeEstimate.estimatedDelivery)}'
       : routeEstimate.displayLabel;
+  final formattedOrderDate = formatOrderDateTime(rawOrderDateStr);
   final milestones = [
     (
       'Đã đặt đơn & xác nhận',
-      orderDate == null
+      formattedOrderDate.isEmpty
           ? 'Thời gian xác nhận chưa cập nhật'
-          : DateFormat('dd/MM HH:mm').format(orderDate),
+          : formattedOrderDate,
     ),
     (
       pickupLabel,
@@ -1993,6 +1997,7 @@ class _OrderListScreenState extends State<OrderListScreen>
                       order['createdAt'] ??
                       '')
                   .toString();
+          final formattedCreatedAt = formatOrderDateTime(createdAt);
           final total = _orderPriceSummary(order).grandTotal;
           final receiver = (order['nguoi_nhan'] ?? order['nguoiNhan'] ?? '')
               .toString();
@@ -2002,7 +2007,7 @@ class _OrderListScreenState extends State<OrderListScreen>
           final address = (order['dia_chi_giao'] ?? order['diaChiGiao'] ?? '')
               .toString();
           final summaryLines = <String>[
-            if (createdAt.isNotEmpty) createdAt,
+            if (formattedCreatedAt.isNotEmpty) formattedCreatedAt,
             if (receiver.isNotEmpty || phone.isNotEmpty)
               'Người nhận: $receiver${phone.isEmpty ? '' : ' · $phone'}',
             if (address.isNotEmpty)
@@ -2384,10 +2389,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   }
 
   String _formatDateTime(dynamic value) {
-    final parsed = DateTime.tryParse(value?.toString() ?? '');
-    return parsed == null
-        ? (value?.toString() ?? '')
-        : DateFormat('dd/MM/yyyy HH:mm').format(parsed.toLocal());
+    final formatted = formatOrderDateTime(value?.toString());
+    return formatted.isEmpty ? (value?.toString() ?? '') : formatted;
   }
 
   Widget _buildOrderProgress(String status, {bool compact = false}) =>
