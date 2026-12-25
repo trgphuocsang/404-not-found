@@ -238,22 +238,16 @@
         app:cardElevation="8dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHeight_percent="0.86"
+        app:layout_constraintHeight_percent="0.92"
         app:layout_constraintStart_toStartOf="parent"
         app:strokeColor="#E3DAEE"
         app:strokeWidth="1dp">
 
-        <androidx.core.widget.NestedScrollView
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:fillViewport="true"
-            android:overScrollMode="ifContentScrolls">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
+            android:orientation="vertical"
+            android:padding="16dp">
 
                 <!-- Header phiếu đơn (đã bỏ Bán tại quầy cho thoáng) -->
                 <LinearLayout
@@ -293,17 +287,29 @@
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/rvCartItems"
                     android:layout_width="match_parent"
-                    android:layout_height="128dp"
-                    android:layout_marginTop="10dp"
+                    android:layout_height="156dp"
+                    android:layout_marginTop="8dp"
                     android:clipToPadding="false"
-                    android:nestedScrollingEnabled="false"
-                    android:paddingBottom="4dp" />
+                    android:paddingBottom="6dp" />
 
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
                     android:layout_marginTop="10dp"
                     android:background="#EFEAF5" />
+
+        <androidx.core.widget.NestedScrollView
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:fillViewport="true"
+            android:overScrollMode="ifContentScrolls">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingTop="8dp">
 
                 <!-- Mã gợi ý từ API -->
                 <TextView
@@ -580,6 +586,8 @@
                             android:textStyle="bold" />
                     </LinearLayout>
                 </LinearLayout>
+            </LinearLayout>
+        </androidx.core.widget.NestedScrollView>
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnCheckout"
@@ -596,7 +604,6 @@
                     app:backgroundTint="#3B2B68"
                     app:cornerRadius="14dp" />
             </LinearLayout>
-        </androidx.core.widget.NestedScrollView>
     </com.google.android.material.card.MaterialCardView>
 
 </androidx.constraintlayout.widget.ConstraintLayout>
