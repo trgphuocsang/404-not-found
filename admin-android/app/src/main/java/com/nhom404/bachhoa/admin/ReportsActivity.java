@@ -1,6 +1,7 @@
 package com.nhom404.bachhoa.admin;
 
 import android.content.res.ColorStateList;
+import android.animation.ValueAnimator;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.LayoutInflater;
@@ -80,6 +81,26 @@ public class ReportsActivity extends AppCompatActivity {
         layoutLoading = findViewById(R.id.layoutReportLoading);
         layoutError = findViewById(R.id.layoutReportError);
         layoutContent = findViewById(R.id.layoutReportContent);
+        View reportHeader = findViewById(R.id.layoutHeader);
+        final int[] reportHeaderHeight = {0};
+        final boolean[] reportHeaderCollapsed = {false};
+        reportHeader.post(() -> reportHeaderHeight[0] = reportHeader.getHeight());
+        layoutContent.setOnScrollChangeListener((NestedScrollView.OnScrollChangeListener)
+                (view, scrollX, scrollY, oldScrollX, oldScrollY) -> {
+                    boolean collapse = scrollY > oldScrollY && scrollY > reportHeaderHeight[0];
+                    if (scrollY < oldScrollY) collapse = false;
+                    if (collapse == reportHeaderCollapsed[0]) return;
+                    reportHeaderCollapsed[0] = collapse;
+                    ValueAnimator animator = ValueAnimator.ofInt(reportHeader.getHeight(),
+                            collapse ? 0 : reportHeaderHeight[0]);
+                    animator.setDuration(180);
+                    animator.addUpdateListener(value -> {
+                        ViewGroup.LayoutParams params = reportHeader.getLayoutParams();
+                        params.height = (int) value.getAnimatedValue();
+                        reportHeader.setLayoutParams(params);
+                    });
+                    animator.start();
+                });
         tvErrorMessage = findViewById(R.id.tvReportErrorMessage);
 
         tvKpiRevenue = findViewById(R.id.tvKpiRevenue);

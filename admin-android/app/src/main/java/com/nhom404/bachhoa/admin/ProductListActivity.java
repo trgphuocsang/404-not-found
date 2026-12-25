@@ -106,6 +106,7 @@ public class ProductListActivity extends NavigationActivity {
 
         productList = findViewById(R.id.productList);
         productList.setLayoutManager(new LinearLayoutManager(this));
+        HeaderScrollBehavior.attach(productList, findViewById(R.id.productHeader));
         productAdapter = new ProductAdapter();
         productList.setAdapter(productAdapter);
 

@@ -9,6 +9,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
@@ -52,6 +53,8 @@ public class BatchesActivity extends AppCompatActivity {
     private View activeForm;
     private Spinner activeProductSpinner;
     private Spinner activeSupplierSpinner;
+    private Button activeProductPicker;
+    private int selectedProductIndex = -1;
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -61,6 +64,7 @@ public class BatchesActivity extends AppCompatActivity {
         state = new ContentStateView(findViewById(R.id.stateContainer));
         list = findViewById(R.id.batchesList);
         list.setLayoutManager(new LinearLayoutManager(this));
+        HeaderScrollBehavior.attach(list, findViewById(R.id.batchesHeader));
         adapter = new BatchAdapter();
         list.setAdapter(adapter);
         EditText search = findViewById(R.id.batchesSearch);
@@ -75,6 +79,7 @@ public class BatchesActivity extends AppCompatActivity {
         }
     }
 
+
     @Override protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
         if (activeForm == null && pendingFormRestore != null) {
@@ -83,7 +88,7 @@ public class BatchesActivity extends AppCompatActivity {
         }
         if (activeForm == null) return;
         outState.putBoolean("lot_form_open", true);
-        outState.putInt("lot_product_position", activeProductSpinner.getSelectedItemPosition());
+        outState.putInt("lot_product_position", selectedProductIndex);
         outState.putInt("lot_supplier_position", activeSupplierSpinner.getSelectedItemPosition());
         saveText(outState, activeForm, "Số lượng nhập", "lot_quantity");
         saveText(outState, activeForm, "Giá nhập mỗi đơn vị", "lot_cost");
@@ -134,25 +139,7 @@ public class BatchesActivity extends AppCompatActivity {
 
     private void openForm(Bundle restore) {
         pendingFormRestore = restore;
-        if (productCall != null) productCall.cancel();
-        productCall = ApiClient.getApiService(this).getProducts(null, 200, 0);
-        productCall.enqueue(new Callback<List<Product>>() {
-            @Override public void onResponse(Call<List<Product>> call, Response<List<Product>> response) {
-                if (call.isCanceled() || inactive()) return;
-                if (!response.isSuccessful() || response.body() == null || response.body().isEmpty()) {
-                    toast("Không tải được danh sách sản phẩm."); return;
-                }
-                products.clear();
-                for (Product p : response.body()) {
-                    JsonObject row = new JsonObject(); row.addProperty("id", p.getId()); row.addProperty("name", p.getName());
-                    products.add(row);
-                }
-                loadSuppliersAndShowForm(pendingFormRestore);
-            }
-            @Override public void onFailure(Call<List<Product>> call, Throwable error) {
-                if (!call.isCanceled() && !inactive()) toast("Không tải được sản phẩm. Hãy thử lại.");
-            }
-        });
+        loadSuppliersAndShowForm(pendingFormRestore);
     }
 
     private void loadSuppliersAndShowForm(Bundle restore) {
@@ -183,9 +170,25 @@ public class BatchesActivity extends AppCompatActivity {
         for (JsonObject p : products) productNames.add(p.get("name").getAsString());
         List<String> supplierNames = new ArrayList<>();
         for (JsonObject s : suppliers) supplierNames.add(s.get("ten_ncc").getAsString());
-        productSpinner.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, productNames));
+        productSpinner.setVisibility(View.GONE);
+        Button productPicker = new Button(this);
+        activeProductPicker = productPicker;
         supplierSpinner.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, supplierNames));
-        form.addView(label("Sản phẩm")); form.addView(productSpinner); form.addView(label("Nhà cung cấp")); form.addView(supplierSpinner);
+        form.addView(label("Nhà cung cấp (chọn trước)")); form.addView(supplierSpinner);
+        form.addView(label("Sản phẩm")); form.addView(productPicker);
+        supplierSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
+                selectedProductIndex = -1;
+                productPicker.setText("Chọn nhà cung cấp trước");
+                productPicker.setEnabled(position >= 0 && !products.isEmpty());
+                if (position >= 0) loadProductsForSupplier(suppliers.get(position).get("id").getAsInt());
+            }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) {
+                selectedProductIndex = -1; productPicker.setText("Chọn nhà cung cấp trước"); productPicker.setEnabled(false);
+            }
+        });
+        productPicker.setEnabled(false);
+        productPicker.setOnClickListener(v -> showProductPicker(productNames, productPicker));
         EditText quantity = field(form, "Số lượng nhập", InputType.TYPE_CLASS_NUMBER);
         EditText cost = field(form, "Giá nhập mỗi đơn vị", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         EditText manufactured = field(form, "Ngày sản xuất (YYYY-MM-DD, tùy chọn)", InputType.TYPE_CLASS_TEXT);
@@ -195,7 +198,6 @@ public class BatchesActivity extends AppCompatActivity {
         restoreText(restore, manufactured, "lot_manufactured"); restoreText(restore, expiry, "lot_expiry");
         restoreText(restore, note, "lot_note");
         if (restore != null) {
-            setSpinnerPosition(productSpinner, restore.getInt("lot_product_position", 0));
             setSpinnerPosition(supplierSpinner, restore.getInt("lot_supplier_position", 0));
         }
         activeForm = form;
@@ -216,7 +218,8 @@ public class BatchesActivity extends AppCompatActivity {
             }
             String made = manufactured.getText().toString().trim();
             if (!made.isEmpty() && !made.matches("\\d{4}-\\d{2}-\\d{2}")) { toast("Ngày sản xuất phải theo YYYY-MM-DD."); return; }
-            JsonObject body = new JsonObject(); body.addProperty("sanPhamId", products.get(productSpinner.getSelectedItemPosition()).get("id").getAsInt());
+            if (selectedProductIndex < 0 || selectedProductIndex >= products.size()) { toast("Hãy chọn sản phẩm."); return; }
+            JsonObject body = new JsonObject(); body.addProperty("sanPhamId", products.get(selectedProductIndex).get("id").getAsInt());
             body.addProperty("nhaCungCapId", suppliers.get(supplierSpinner.getSelectedItemPosition()).get("id").getAsInt());
             body.addProperty("soLuongNhap", qty); body.addProperty("giaNhap", price); body.addProperty("hanSuDung", expiryText);
             if (!made.isEmpty()) body.addProperty("ngaySanXuat", made);
@@ -235,6 +238,61 @@ public class BatchesActivity extends AppCompatActivity {
             });
         }));
         dialog.show();
+    }
+
+    private void loadProductsForSupplier(int supplierId) {
+        if (productCall != null) productCall.cancel();
+        if (activeProductPicker == null) return;
+        activeProductPicker.setEnabled(false);
+        activeProductPicker.setText("Đang tải sản phẩm...");
+        productCall = ApiClient.getApiService(this).getProducts(null, 200, 0);
+        productCall.enqueue(new Callback<List<Product>>() {
+            @Override public void onResponse(Call<List<Product>> call, Response<List<Product>> response) {
+                if (call.isCanceled() || inactive() || activeProductPicker == null) return;
+                products.clear();
+                if (response.isSuccessful() && response.body() != null) {
+                    for (Product p : response.body()) {
+                        JsonObject row = new JsonObject(); row.addProperty("id", p.getId()); row.addProperty("name", p.getName());
+                        products.add(row);
+                    }
+                }
+                activeProductPicker.setEnabled(!products.isEmpty());
+                activeProductPicker.setText(products.isEmpty() ? "Không có sản phẩm" : "Chọn sản phẩm");
+            }
+            @Override public void onFailure(Call<List<Product>> call, Throwable error) {
+                if (!call.isCanceled() && !inactive() && activeProductPicker != null) {
+                    activeProductPicker.setText("Không tải được sản phẩm · chạm để thử lại");
+                    activeProductPicker.setEnabled(true);
+                }
+            }
+        });
+    }
+
+    private void showProductPicker(List<String> names, Button picker) {
+        EditText search = new EditText(this);
+        search.setSingleLine(true); search.setHint("Tìm sản phẩm theo tên");
+        android.widget.ListView results = new android.widget.ListView(this);
+        ArrayAdapter<String> choices = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, new ArrayList<>(names));
+        results.setAdapter(choices);
+        LinearLayout content = new LinearLayout(this); content.setOrientation(LinearLayout.VERTICAL);
+        int pad = Math.round(16 * getResources().getDisplayMetrics().density);
+        content.setPadding(pad, pad, pad, pad); content.addView(search); content.addView(results);
+        AlertDialog chooser = new MaterialAlertDialogBuilder(this).setTitle("Chọn sản phẩm").setView(content).setNegativeButton("Đóng", null).create();
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                choices.getFilter().filter(s);
+            }
+            @Override public void afterTextChanged(Editable s) { }
+        });
+        results.setOnItemClickListener((parent, view, position, id) -> {
+            String selectedName = choices.getItem(position);
+            for (int i = 0; i < products.size(); i++) if (products.get(i).get("name").getAsString().equals(selectedName)) {
+                selectedProductIndex = i; picker.setText(selectedName); break;
+            }
+            chooser.dismiss();
+        });
+        chooser.show();
     }
 
     private void restoreText(Bundle state, EditText field, String key) {

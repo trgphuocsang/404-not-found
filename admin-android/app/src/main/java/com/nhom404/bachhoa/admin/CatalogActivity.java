@@ -102,6 +102,7 @@ public abstract class CatalogActivity extends AppCompatActivity {
         list = findViewById(R.id.catalogList);
         list.setClipToPadding(false);
         list.setLayoutManager(new LinearLayoutManager(this));
+        HeaderScrollBehavior.attach(list, findViewById(R.id.catalogHeader));
         adapter = new RowsAdapter();
         list.setAdapter(adapter);
         EditText search = findViewById(R.id.catalogSearch);
@@ -119,6 +120,7 @@ public abstract class CatalogActivity extends AppCompatActivity {
                     savedInstanceState.getBoolean(STATE_FORM_ACTIVE, true));
         }
     }
+
 
     private boolean inactive() {
         return isFinishing() || isDestroyed();
