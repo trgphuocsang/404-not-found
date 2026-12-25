@@ -167,6 +167,28 @@ router.get("/", xacThuc, async (req, res, next) => {
     }
 });
 
+// ---------- DANH SÁCH NHÂN VIÊN GIAO HÀNG ĐANG HOẠT ĐỘNG: GET /don-hang/nhan-vien-giao ----------
+// Đặt trước route /:id để Express không hiểu nhầm "nhan-vien-giao" là ID đơn hàng.
+router.get(
+    "/nhan-vien-giao",
+    xacThuc,
+    phanQuyen("CHU_CUA_HANG", "NHAN_VIEN_BAN_HANG"),
+    async (req, res, next) => {
+        try {
+            const ketQua = await pool.query(
+                `SELECT id, ma_nguoi_dung, ho_ten, so_dien_thoai
+                 FROM nguoi_dung
+                 WHERE vai_tro = 'NHAN_VIEN_GIAO_HANG'
+                   AND trang_thai = 'HOAT_DONG'
+                 ORDER BY id ASC`
+            );
+            res.status(200).json(ketQua.rows);
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
 // ---------- CHI TIẾT ĐƠN HÀNG: GET /don-hang/:id ----------
 router.get("/:id", xacThuc, async (req, res, next) => {
     try {

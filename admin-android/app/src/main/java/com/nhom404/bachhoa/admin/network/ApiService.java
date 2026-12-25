@@ -121,6 +121,9 @@ public interface ApiService {
     Call<JsonObject> getProductByBarcode(@Path("ma") String barcode);
 
     // đơn hàng / giao hàng
+    @GET("don-hang/nhan-vien-giao")
+    Call<List<JsonObject>> getActiveShippers();
+
     @GET("don-hang")
     Call<List<JsonObject>> getOrders(@Query("trangThai") String trangThai);
 
