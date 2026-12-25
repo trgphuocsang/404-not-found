@@ -56,11 +56,7 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
 
     private final List<DeliveryOrder> orderItems = new ArrayList<>();
     private final Map<String, Integer> orderIdByCode = new HashMap<>();
-    private final ShipperOption[] seedShippers = {
-            new ShipperOption(6, "ND006 - Võ Minh Quân"),
-            new ShipperOption(7, "ND007 - Đặng Quốc Khánh"),
-            new ShipperOption(8, "ND008 - Huỳnh Tấn Phát")
-    };
+    private final List<ShipperOption> activeShippers = new ArrayList<>();
 
     private LinearLayout layoutLoading;
     private LinearLayout layoutErrorOrEmpty;
@@ -102,9 +98,16 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
         if (btnBack != null) {
             btnBack.setOnClickListener(v -> finish());
         }
-        btnRefresh.setOnClickListener(v -> loadOrders());
-        btnRetry.setOnClickListener(v -> loadOrders());
+        btnRefresh.setOnClickListener(v -> {
+            loadActiveShippers(null);
+            loadOrders();
+        });
+        btnRetry.setOnClickListener(v -> {
+            loadActiveShippers(null);
+            loadOrders();
+        });
 
+        loadActiveShippers(null);
         loadOrders();
     }
 
@@ -351,11 +354,94 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
             return;
         }
 
-        final String[] labels = new String[seedShippers.length];
+        if (!activeShippers.isEmpty()) {
+            showAssignShipperDialog(orderId, order, targetStatus, position);
+            return;
+        }
+
+        Snackbar.make(rvOrders, "Đang tải danh sách nhân viên giao hàng...", Snackbar.LENGTH_SHORT).show();
+        loadActiveShippers(() -> {
+            if (!activeShippers.isEmpty()) {
+                showAssignShipperDialog(orderId, order, targetStatus, position);
+            }
+        });
+    }
+
+    private void loadActiveShippers(Runnable onSuccessAfterEmpty) {
+        apiService.getActiveShippers().enqueue(new Callback<List<JsonObject>>() {
+            @Override
+            public void onResponse(@NonNull Call<List<JsonObject>> call,
+                                   @NonNull Response<List<JsonObject>> response) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (!response.isSuccessful() || response.body() == null) {
+                    if (onSuccessAfterEmpty != null) {
+                        Snackbar.make(
+                                rvOrders,
+                                "Không tải được danh sách nhân viên giao (HTTP " + response.code() + ")",
+                                Snackbar.LENGTH_LONG
+                        ).show();
+                    }
+                    return;
+                }
+
+                List<ShipperOption> loaded = new ArrayList<>();
+                for (JsonObject obj : response.body()) {
+                    int id = getInt(obj, -1, "id");
+                    if (id <= 0) continue;
+                    String ma = getString(obj, "", "ma_nguoi_dung", "maNguoiDung");
+                    String hoTen = getString(obj, "", "ho_ten", "hoTen");
+                    String label = ma.isEmpty() ? hoTen : (ma + " - " + hoTen);
+                    if (label.trim().isEmpty()) {
+                        label = "Shipper #" + id;
+                    }
+                    loaded.add(new ShipperOption(id, label));
+                }
+
+                activeShippers.clear();
+                activeShippers.addAll(loaded);
+
+                if (onSuccessAfterEmpty != null) {
+                    if (activeShippers.isEmpty()) {
+                        Snackbar.make(
+                                rvOrders,
+                                "Hiện chưa có nhân viên giao hàng nào đang hoạt động",
+                                Snackbar.LENGTH_LONG
+                        ).show();
+                    } else {
+                        onSuccessAfterEmpty.run();
+                    }
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<List<JsonObject>> call, @NonNull Throwable t) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                Log.w(TAG, "Không tải được danh sách shipper", t);
+                if (onSuccessAfterEmpty != null) {
+                    Snackbar.make(
+                            rvOrders,
+                            "Lỗi mạng khi tải danh sách nhân viên giao",
+                            Snackbar.LENGTH_LONG
+                    ).show();
+                }
+            }
+        });
+    }
+
+    private void showAssignShipperDialog(int orderId,
+                                         DeliveryOrder order,
+                                         String targetStatus,
+                                         int position) {
+        final List<ShipperOption> options = new ArrayList<>(activeShippers);
+        final String[] labels = new String[options.size()];
         int checkedIndex = 0;
-        for (int i = 0; i < seedShippers.length; i++) {
-            labels[i] = seedShippers[i].label;
-            String current = order.getAssignedShipper();
+        String current = order.getAssignedShipper();
+        for (int i = 0; i < options.size(); i++) {
+            labels[i] = options.get(i).label;
             if (current != null && (current.equals(labels[i]) || labels[i].endsWith(" - " + current))) {
                 checkedIndex = i;
             }
@@ -370,7 +456,7 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
                 .setTitle(dialogSubtitle)
                 .setSingleChoiceItems(labels, checkedIndex, (dialog, which) -> selectedIndex[0] = which)
                 .setPositiveButton("Xác nhận gán", (dialog, which) -> {
-                    ShipperOption chosen = seedShippers[selectedIndex[0]];
+                    ShipperOption chosen = options.get(selectedIndex[0]);
                     patchAssignShipper(orderId, order, chosen, targetStatus, position);
                 })
                 .setNegativeButton("Hủy", null)
