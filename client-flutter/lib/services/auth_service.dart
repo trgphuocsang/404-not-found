@@ -1,4 +1,5 @@
 import '../models/user.dart';
+import '../utils/role_guard.dart';
 import 'api_client.dart';
 
 class AuthService {
@@ -49,20 +50,48 @@ class AuthService {
 
     await _apiClient.saveToken(token);
 
-    final rawUser = data['nguoiDung'] ?? data['nguoi_dung'] ?? data['user'];
-    if (rawUser is Map<String, dynamic>) {
-      return UserModel.fromJson(rawUser);
-    }
+    try {
+      UserModel user;
+      final rawUser = data['nguoiDung'] ?? data['nguoi_dung'] ?? data['user'];
+      if (rawUser is Map<String, dynamic>) {
+        user = UserModel.fromJson(rawUser);
+      } else {
+        user = await _fetchCurrentUserRaw();
+      }
 
-    return getCurrentUser();
+      final rawRole =
+          ClientRoleGuard.extractRoleFromPayload(rawUser) ??
+          ClientRoleGuard.extractRoleFromPayload(data) ??
+          user.vaiTro;
+
+      if (ClientRoleGuard.isBlockedStaffRole(rawRole) ||
+          ClientRoleGuard.isBlockedStaffRole(user.vaiTro)) {
+        await logout();
+        throw const StaffAccountNotAllowedException();
+      }
+
+      return user;
+    } on StaffAccountNotAllowedException {
+      await _apiClient.clearToken();
+      rethrow;
+    } on ApiException {
+      await _apiClient.clearToken();
+      rethrow;
+    } catch (_) {
+      await _apiClient.clearToken();
+      rethrow;
+    }
   }
 
   Future<UserModel?> tryRestoreSession() async {
     final token = await _apiClient.getToken();
-    if (token == null) return null;
+    if (token == null || token.trim().isEmpty) return null;
 
     try {
       return await getCurrentUser();
+    } on StaffAccountNotAllowedException {
+      await logout();
+      return null;
     } on ApiException catch (e) {
       if (e.isUnauthorized || e.statusCode == 401) {
         await _apiClient.clearToken();
@@ -74,6 +103,25 @@ class AuthService {
 
   Future<UserModel> getCurrentUser() async {
     final data = await _apiClient.get('/auth/toi', requiresAuth: true);
+    final user = _parseUserFromResponse(data);
+    final rawRole =
+        ClientRoleGuard.extractRoleFromPayload(data) ?? user.vaiTro;
+
+    if (ClientRoleGuard.isBlockedStaffRole(rawRole) ||
+        ClientRoleGuard.isBlockedStaffRole(user.vaiTro)) {
+      await logout();
+      throw const StaffAccountNotAllowedException();
+    }
+
+    return user;
+  }
+
+  Future<UserModel> _fetchCurrentUserRaw() async {
+    final data = await _apiClient.get('/auth/toi', requiresAuth: true);
+    return _parseUserFromResponse(data);
+  }
+
+  UserModel _parseUserFromResponse(dynamic data) {
     if (data is Map<String, dynamic>) {
       final rawUser = data['nguoiDung'] ?? data['nguoi_dung'] ?? data;
       if (rawUser is Map<String, dynamic>) {

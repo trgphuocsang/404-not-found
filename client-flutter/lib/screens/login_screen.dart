@@ -2,6 +2,7 @@
 
 import '../services/api_client.dart';
 import '../services/auth_service.dart';
+import '../utils/role_guard.dart';
 
 class LoginScreen extends StatefulWidget {
   final AuthService authService;
@@ -58,6 +59,12 @@ class _LoginScreenState extends State<LoginScreen> {
       );
       if (!mounted) return;
       widget.onLoginSuccess();
+    } on StaffAccountNotAllowedException catch (e) {
+      if (!mounted) return;
+      setState(() => _errorMessage = e.message);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(e.message)));
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _errorMessage = e.message);

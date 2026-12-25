@@ -11,6 +11,7 @@ import '../services/api_client.dart';
 import '../services/avatar_picker.dart' as avatar_picker;
 import '../services/passkey_service.dart';
 import '../services/security_local_store.dart';
+import '../utils/role_guard.dart';
 
 class _SecuritySettingItem {
   final String title;
@@ -84,6 +85,9 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen>
   Completer<void>? _socialReturnCompleter;
   bool _leftAppForSocialFlow = false;
 
+  bool get _isRestrictedStaffAccount =>
+      ClientRoleGuard.isBlockedStaffRole(widget.initialUser.vaiTro);
+
   String get _userId => widget.initialUser.id.toString();
   late final SecurityLocalStore _localStore = SecurityLocalStore.forUser(
     userId: widget.initialUser.id,
@@ -145,6 +149,9 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen>
   Future<void> _loadSettings() async {
     try {
       final preferences = await SharedPreferences.getInstance();
+      if (_isRestrictedStaffAccount) {
+        await preferences.setBool(_quickLoginKey, false);
+      }
       if (!mounted) return;
       setState(() {
         _name = preferences.getString(_nameKey) ?? _name;
@@ -165,7 +172,9 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen>
             preferences.getBool(_biometricUserKey) ??
             preferences.getBool(_biometricLockKey) ??
             false;
-        _quickLoginEnabled = preferences.getBool(_quickLoginKey) ?? false;
+        _quickLoginEnabled = _isRestrictedStaffAccount
+            ? false
+            : (preferences.getBool(_quickLoginKey) ?? false);
         _socialLinks = {
           for (final network in _socialNetworks)
             network: preferences.getBool(_socialKey(network)) ?? false,
@@ -231,7 +240,8 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen>
 
   String _maskedPhone(String value) {
     if (value.isEmpty) return 'Chưa thiết lập';
-    final visibleDigits = value.length < 2 ? value : value.substring(value.length - 2);
+    final visibleDigits =
+        value.length < 2 ? value : value.substring(value.length - 2);
     return '*****$visibleDigits';
   }
 
@@ -523,7 +533,8 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen>
                       final typedAvatar = avatarController.text.trim();
                       if (typedAvatar.isNotEmpty && !_isHttpUrl(typedAvatar)) {
                         setSheetState(
-                          () => errorText = 'URL ảnh phải bắt đầu bằng http hoặc https.',
+                          () => errorText =
+                              'URL ảnh phải bắt đầu bằng http hoặc https.',
                         );
                         return;
                       }
@@ -1096,6 +1107,31 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen>
       _showMessage('$failure $error');
       return false;
     }
+  }
+
+  Future<void> _setQuickLogin(bool enabled) async {
+    if (enabled && _isRestrictedStaffAccount) {
+      await _saveBool(
+        _quickLoginKey,
+        false,
+        'Không lưu được thiết lập đăng nhập nhanh.',
+      );
+      if (!mounted) return;
+      setState(() => _quickLoginEnabled = false);
+      _showMessage(const StaffAccountNotAllowedException().message);
+      return;
+    }
+
+    final saved = await _saveBool(
+      _quickLoginKey,
+      enabled,
+      'Không lưu được thiết lập đăng nhập nhanh.',
+    );
+    if (!saved || !mounted) return;
+    setState(() => _quickLoginEnabled = enabled);
+    await _recordActivity(
+      enabled ? 'Đã bật đăng nhập nhanh' : 'Đã tắt đăng nhập nhanh',
+    );
   }
 
   Future<bool> _authenticateForBiometricSetting() async {
@@ -1857,25 +1893,14 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen>
       SwitchListTile(
         secondary: const Icon(Icons.flash_on_outlined, color: _accent),
         title: const Text('Đăng nhập nhanh'),
-        subtitle: const Text(
-          'Cho phép đăng nhập nhanh trên thiết bị này · Samsung Galaxy S10+.',
+        subtitle: Text(
+          _isRestrictedStaffAccount
+              ? 'Không khả dụng cho tài khoản quản trị hoặc nhân viên.'
+              : 'Cho phép đăng nhập nhanh trên thiết bị này · Samsung Galaxy S10+.',
         ),
-        value: _quickLoginEnabled,
+        value: _isRestrictedStaffAccount ? false : _quickLoginEnabled,
         activeTrackColor: _accent,
-        onChanged: (value) async {
-          final saved = await _saveBool(
-            _quickLoginKey,
-            value,
-            'Không lưu được thiết lập đăng nhập nhanh.',
-          );
-          if (!saved || !mounted) return;
-          setState(() => _quickLoginEnabled = value);
-          await _recordActivity(
-            value
-                ? 'Đã bật đăng nhập nhanh'
-                : 'Đã tắt đăng nhập nhanh',
-          );
-        },
+        onChanged: _isRestrictedStaffAccount ? null : _setQuickLogin,
       ),
     ];
     final securityItems = [
