@@ -16,6 +16,7 @@ import '../models/shipping_voucher.dart';
 import '../services/api_client.dart';
 import '../services/cart_controller.dart';
 import '../services/order_service.dart';
+import '../widgets/dispose_on_unmount.dart';
 import '../widgets/product_image.dart';
 import 'add_bank_account_screen.dart';
 
@@ -118,6 +119,7 @@ class _CartScreenState extends State<CartScreen> {
   String _carrier = 'NOI_BO';
   bool _isPickup = false;
   bool _showAddressSuggestions = true;
+  bool _voucherApplied = true;
   bool _shippingVoucherApplied = true;
   String _selectedPaymentMethod = 'COD';
   String? _confirmedPaymentMethod;
@@ -136,6 +138,9 @@ class _CartScreenState extends State<CartScreen> {
   String? _voucherTitle;
   int _voucherRate = 0;
   int _validOrdersThisMonth = 0;
+  int _totalValidOrders = 0;
+  String? get _activeVoucherCode => _voucherApplied ? _voucherCode : null;
+  int get _activeVoucherRate => _voucherApplied ? _voucherRate : 0;
   List<_CheckoutBankAccount> _linkedBankAccounts = const [];
   _CheckoutBankAccount? _selectedLinkedBankAccount;
   late final String _paymentReference;
@@ -779,6 +784,7 @@ class _CartScreenState extends State<CartScreen> {
       final orders = _extractOrderList(await _orderService.getOrders());
       final now = DateTime.now();
       var validOrdersThisMonth = 0;
+      var totalValidOrders = 0;
       for (final order in orders) {
         if (orderStatusStage(
               order['trang_thai'] ?? order['trangThai'] ?? order['status'],
@@ -786,6 +792,7 @@ class _CartScreenState extends State<CartScreen> {
             OrderStatusStage.cancelled) {
           continue;
         }
+        totalValidOrders++;
 
         final rawDate =
             order['ngay_dat'] ?? order['created_at'] ?? order['createdAt'];
@@ -797,14 +804,18 @@ class _CartScreenState extends State<CartScreen> {
         }
       }
 
-      final tier = MemberTier.fromMonthlyOrderCount(validOrdersThisMonth);
+      // Chỉ cấp NEW5 khi tài khoản chưa có đơn hợp lệ nào từ trước đến nay (khớp backend).
+      final tier = (totalValidOrders == 0 || validOrdersThisMonth > 0)
+          ? MemberTier.fromMonthlyOrderCount(validOrdersThisMonth)
+          : null;
 
       if (!mounted) return;
       setState(() {
+        _totalValidOrders = totalValidOrders;
         _validOrdersThisMonth = validOrdersThisMonth;
-        _voucherCode = tier.voucherCode;
-        _voucherTitle = tier.name;
-        _voucherRate = tier.discountPercent;
+        _voucherCode = tier?.voucherCode;
+        _voucherTitle = tier?.name;
+        _voucherRate = tier?.discountPercent ?? 0;
         _isLoadingVoucherEligibility = false;
       });
     } catch (e) {
@@ -854,8 +865,9 @@ class _CartScreenState extends State<CartScreen> {
   int _paymentAmount(double subtotal) => _grandTotal(subtotal);
 
   int _discountAmount(double subtotal) {
-    if (_voucherRate <= 0) return 0;
-    final discount = (subtotal * _voucherRate / 100).round();
+    final rate = _activeVoucherRate;
+    if (rate <= 0) return 0;
+    final discount = (subtotal * rate / 100).round();
     final maxDiscount = subtotal.round();
     return discount > maxDiscount ? maxDiscount : discount;
   }
@@ -872,7 +884,7 @@ class _CartScreenState extends State<CartScreen> {
   bool _isPaymentConfirmed(int amount) =>
       _confirmedPaymentMethod == _safeSelectedPaymentMethod &&
       _confirmedPaymentAmount == amount &&
-      _confirmedVoucherCode == _voucherCode &&
+      _confirmedVoucherCode == _activeVoucherCode &&
       _confirmedShippingVoucherCode ==
           _shippingVoucherCode(widget.cartController.subtotal);
 
@@ -884,7 +896,8 @@ class _CartScreenState extends State<CartScreen> {
   }
 
   Widget _buildVoucherSection() {
-    final applied = _voucherCode != null;
+    final hasVoucher = _voucherCode != null;
+    final applied = hasVoucher && _voucherApplied;
     const accent = Color(0xFF00897B);
     return Card(
       color: applied ? const Color(0xFFE0F2F1) : null,
@@ -927,11 +940,18 @@ class _CartScreenState extends State<CartScreen> {
                       'Áp dụng một voucher phù hợp nhất; không giảm phí ship.',
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     )
+                  else if (hasVoucher)
+                    Text(
+                      'Không áp dụng $_voucherTitle ($_voucherCode · Giảm $_voucherRate%).',
+                    )
                   else
                     Text(
-                      _validOrdersThisMonth == 0
-                          ? 'Chưa có voucher phù hợp. Voucher tháng được mở khi có đơn hợp lệ trong tháng.'
-                          : 'Chưa có voucher phù hợp cho $_validOrdersThisMonth đơn hợp lệ trong tháng này.',
+                      _totalValidOrders > 0 && _validOrdersThisMonth == 0
+                          ? 'Chưa có voucher phù hợp (tài khoản đã mua $_totalValidOrders đơn trước đây). '
+                              'Voucher tháng được mở khi có đơn hợp lệ trong tháng này.'
+                          : _validOrdersThisMonth == 0
+                              ? 'Chưa có voucher phù hợp. Voucher tháng được mở khi có đơn hợp lệ trong tháng.'
+                              : 'Chưa có voucher phù hợp cho $_validOrdersThisMonth đơn hợp lệ trong tháng này.',
                     ),
                 ],
               ),
@@ -943,15 +963,30 @@ class _CartScreenState extends State<CartScreen> {
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
             else
-              IconButton(
-                tooltip: 'Kiểm tra lại voucher',
-                onPressed: _isSubmitting
-                    ? null
-                    : () => _loadVoucherEligibility(),
-                icon: Icon(
-                  applied ? Icons.check_circle : Icons.refresh,
-                  color: applied ? accent : Colors.black54,
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (hasVoucher)
+                    TextButton(
+                      onPressed: _isSubmitting
+                          ? null
+                          : () => setState(() {
+                              _voucherApplied = !_voucherApplied;
+                              _clearPaymentConfirmation();
+                            }),
+                      child: Text(applied ? 'Bỏ dùng' : 'Áp dụng'),
+                    ),
+                  IconButton(
+                    tooltip: 'Kiểm tra lại voucher',
+                    onPressed: _isSubmitting
+                        ? null
+                        : () => _loadVoucherEligibility(),
+                    icon: Icon(
+                      applied ? Icons.check_circle : Icons.refresh,
+                      color: applied ? accent : Colors.black54,
+                    ),
+                  ),
+                ],
               ),
           ],
         ),
@@ -1661,7 +1696,7 @@ class _CartScreenState extends State<CartScreen> {
                                 setState(() {
                                   _confirmedPaymentMethod = paymentMethod;
                                   _confirmedPaymentAmount = amount;
-                                  _confirmedVoucherCode = _voucherCode;
+                                  _confirmedVoucherCode = _activeVoucherCode;
                                   _confirmedShippingVoucherCode =
                                       _shippingVoucherCode(subtotal);
                                 });
@@ -1720,8 +1755,10 @@ class _CartScreenState extends State<CartScreen> {
       return await showDialog<bool>(
             context: context,
             barrierDismissible: true,
-            builder: (dialogContext) => StatefulBuilder(
-              builder: (context, setDialogState) {
+            builder: (dialogContext) => DisposeOnUnmount(
+              notifiers: [otpController],
+              child: StatefulBuilder(
+                builder: (context, setDialogState) {
                 updateDialog = setDialogState;
 
                 void verifyOtp() {
@@ -1897,11 +1934,11 @@ class _CartScreenState extends State<CartScreen> {
                 );
               },
             ),
+            ),
           ) ??
           false;
     } finally {
       countdown?.cancel();
-      otpController.dispose();
     }
   }
 
@@ -2054,8 +2091,8 @@ class _CartScreenState extends State<CartScreen> {
         shippingDiscountAmount: shippingDiscount,
         maVoucherPhiShip: shippingVoucherCode,
         tongThanhToan: amount,
-        tyLeVoucher: _voucherRate,
-        maVoucher: _voucherCode,
+        tyLeVoucher: _activeVoucherRate,
+        maVoucher: _activeVoucherCode,
         khuyenMaiId: null,
         ghiChu: orderNote,
         items: draftItems,

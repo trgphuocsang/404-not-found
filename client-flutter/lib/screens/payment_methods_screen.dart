@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../widgets/dispose_on_unmount.dart';
 import 'add_bank_account_screen.dart';
 import 'add_credit_card_screen.dart';
 import 'select_bank_screen.dart';
@@ -731,8 +732,10 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
         context: context,
         isScrollControlled: true,
         showDragHandle: true,
-        builder: (sheetContext) => StatefulBuilder(
-          builder: (sheetContext, setSheetState) => SafeArea(
+        builder: (sheetContext) => DisposeOnUnmount(
+          notifiers: [numberController, holderController],
+          child: StatefulBuilder(
+            builder: (sheetContext, setSheetState) => SafeArea(
             child: Padding(
               padding: EdgeInsets.fromLTRB(
                 18,
@@ -827,6 +830,7 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
             ),
           ),
         ),
+        ),
       );
       if (card == null) return;
       await _savePaymentMethods(
@@ -840,9 +844,6 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
       _showMessage('Đã lưu thẻ NAPAS; chỉ bốn số cuối được lưu.');
     } catch (error) {
       _showMessage('Không thêm được thẻ NAPAS: $error');
-    } finally {
-      numberController.dispose();
-      holderController.dispose();
     }
   }
 

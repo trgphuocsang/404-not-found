@@ -1,7 +1,6 @@
 package com.nhom404.bachhoa.admin;
 
-import android.view.LayoutInflater;
-import android.widget.RadioGroup;
+import com.nhom404.bachhoa.admin.model.KhuyenMai;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.text.Editable;
@@ -25,6 +24,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import android.widget.ImageButton;
 
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
@@ -49,6 +49,8 @@ import java.util.Set;
 import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
+
+import android.widget.HorizontalScrollView;
 
 public class PosActivity extends AppCompatActivity {
     private String lastPaymentMethod;
@@ -88,6 +90,22 @@ public class PosActivity extends AppCompatActivity {
     private TextView tvPosStatus;
     private View layoutPosState;
     private ProgressBar progressPos;
+    private Button btnCloseSummary, btnApplyPromo;
+    private EditText edtPromoCode;
+    private TextView tvSubtotalPrice, tvDiscountPrice, tvPromoStatus;
+
+    private String appliedPromoCode = "";
+    private long discountAmount = 0L;
+    private KhuyenMai activePromotion = null;
+    private String selectedPromoCode = "";
+    private ImageButton btnClearPromo;
+    private String saleMode = "TAI_QUAY";
+    private String selectedPaymentMethod = "TIEN_MAT";
+    private TextView tvSuggestedPromoLabel;
+    private HorizontalScrollView hsvSuggestedPromos;
+    private ChipGroup chipGroupSuggestedPromos;
+    private final List<KhuyenMai> availablePromotions = new ArrayList<>();
+    private boolean isLoadingPromotions = false;
 
     private String currentStateType = STATE_SUCCESS;
     private boolean isBusy = false;
@@ -123,6 +141,59 @@ public class PosActivity extends AppCompatActivity {
         chipGroupCategories = findViewById(R.id.chipGroupCategories);
         cardSummary = findViewById(R.id.cardSummary);
         tvTotalPrice = findViewById(R.id.tvTotalPrice);
+        btnCloseSummary = findViewById(R.id.btnCloseSummary);
+        btnApplyPromo = findViewById(R.id.btnApplyPromo);
+        edtPromoCode = findViewById(R.id.edtPromoCode);
+        tvSubtotalPrice = findViewById(R.id.tvSubtotalPrice);
+        tvDiscountPrice = findViewById(R.id.tvDiscountPrice);
+        tvPromoStatus = findViewById(R.id.tvPromoStatus);
+        tvSuggestedPromoLabel = findViewById(R.id.tvSuggestedPromoLabel);
+        hsvSuggestedPromos = findViewById(R.id.hsvSuggestedPromos);
+        chipGroupSuggestedPromos = findViewById(R.id.chipGroupSuggestedPromos);
+
+        if (btnCloseSummary != null) {
+            btnCloseSummary.setOnClickListener(v -> cardSummary.setVisibility(View.GONE));
+        }
+        if (btnApplyPromo != null) {
+            btnApplyPromo.setOnClickListener(v -> applyPromotionCode());
+            btnClearPromo = findViewById(R.id.btnClearPromo);
+            if (btnClearPromo != null) {
+                btnClearPromo.setOnClickListener(v -> clearAppliedPromotion());
+            }
+
+            com.google.android.material.button.MaterialButton btnPayCash = findViewById(R.id.btnPayCash);
+            com.google.android.material.button.MaterialButton btnPayTransfer = findViewById(R.id.btnPayTransfer);
+            com.google.android.material.button.MaterialButton btnPayWallet = findViewById(R.id.btnPayWallet);
+
+            View.OnClickListener payClickListener = v -> {
+                int id = v.getId();
+                if (id == R.id.btnPayTransfer) {
+                    selectedPaymentMethod = "CHUYEN_KHOAN";
+                } else if (id == R.id.btnPayWallet) {
+                    selectedPaymentMethod = "VI_DIEN_TU";
+                } else {
+                    selectedPaymentMethod = "TIEN_MAT";
+                }
+                lastPaymentMethod = selectedPaymentMethod;
+                updatePaymentChipStyles();
+            };
+
+            if (btnPayCash != null) btnPayCash.setOnClickListener(payClickListener);
+            if (btnPayTransfer != null) btnPayTransfer.setOnClickListener(payClickListener);
+            if (btnPayWallet != null) btnPayWallet.setOnClickListener(payClickListener);
+            updatePaymentChipStyles();
+        }
+        if (edtPromoCode != null) {
+            edtPromoCode.setOnEditorActionListener((v, actionId, event) -> {
+                if (actionId == EditorInfo.IME_ACTION_DONE
+                        || actionId == EditorInfo.IME_ACTION_GO
+                        || actionId == EditorInfo.IME_NULL) {
+                    applyPromotionCode();
+                    return true;
+                }
+                return false;
+            });
+        }
         tvProductEmpty = findViewById(R.id.tvProductEmpty);
         rvProducts = findViewById(R.id.rvProducts);
         rvCartItems = findViewById(R.id.rvCartItems);
@@ -252,55 +323,45 @@ public class PosActivity extends AppCompatActivity {
             btnScan.setOnClickListener(v -> startBarcodeScan());
         }
 
-        btnCart.setOnClickListener(v -> {
-            if (cardSummary.getVisibility() == View.GONE) {
-                cardSummary.setVisibility(View.VISIBLE);
-            } else {
-                cardSummary.setVisibility(View.GONE);
-            }
-        });
+        if (btnCart != null) {
+            btnCart.setOnClickListener(v -> {
+                if (cardSummary.getVisibility() == View.GONE) {
+                    cardSummary.setVisibility(View.VISIBLE);
+                    loadSuggestedPromotions(false);
+                    updatePaymentChipStyles();
+                } else {
+                    cardSummary.setVisibility(View.GONE);
+                }
+            });
+        }
 
-        btnCheckout.setOnClickListener(v -> {
-            if (isBusy) {
-                return;
-            }
-            if (cartList.isEmpty()) {
-                setPosState(STATE_ERROR, "Đơn hàng đang trống, không thể thanh toán");
-                Snackbar.make(rvCartItems, "Đơn hàng đang trống!", Snackbar.LENGTH_SHORT).show();
-                return;
-            }
+        if (btnCheckout != null) {
+            btnCheckout.setOnClickListener(v -> {
+                if (isBusy) {
+                    return;
+                }
+                if (cartList.isEmpty()) {
+                    setPosState(STATE_ERROR, "Đơn hàng đang trống, không thể thanh toán");
+                    Snackbar.make(rvCartItems, "Đơn hàng đang trống!", Snackbar.LENGTH_SHORT).show();
+                    return;
+                }
 
-            long totalAmount = 0L;
-            for (CartItem item : cartList) {
-                totalAmount += (long) (item.getPrice() * item.getQuantity());
-            }
+                long subtotal = getCartSubtotal();
+                if (activePromotion != null) {
+                    recalculateDiscount(subtotal, false);
+                } else {
+                    discountAmount = 0L;
+                }
 
-            View dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_thanh_toan, null);
-            TextView tvDialogTongTien = dialogView.findViewById(R.id.tvDialogTongTien);
-            RadioGroup rgPhuongThuc = dialogView.findViewById(R.id.rgPhuongThuc);
+                String currentMethod = (selectedPaymentMethod == null || selectedPaymentMethod.isEmpty())
+                        ? "TIEN_MAT"
+                        : selectedPaymentMethod;
 
-            if (tvDialogTongTien != null) {
-                tvDialogTongTien.setText("Tổng tiền: " + formatMoney(totalAmount));
-            }
-
-            new AlertDialog.Builder(this)
-                    .setTitle("Xác nhận thanh toán")
-                    .setView(dialogView)
-                    .setPositiveButton("Xác nhận", (dialog, which) -> {
-                        String phuongThuc = "TIEN_MAT";
-                        if (rgPhuongThuc != null) {
-                            int checkedId = rgPhuongThuc.getCheckedRadioButtonId();
-                            if (checkedId == R.id.rbChuyenKhoan) {
-                                phuongThuc = "CHUYEN_KHOAN";
-                            } else if (checkedId == R.id.rbViDienTu) {
-                                phuongThuc = "VI_DIEN_TU";
-                            }
-                        }
-                        performCheckout(phuongThuc);
-                    })
-                    .setNegativeButton("Hủy", null)
-                    .show();
-        });
+                selectedPaymentMethod = currentMethod;
+                lastPaymentMethod = currentMethod;
+                performCheckout(currentMethod);
+            });
+        }
     }
 
     private void setupCategoryChipListener() {
@@ -637,7 +698,10 @@ public class PosActivity extends AppCompatActivity {
             ));
         }
 
-        posRepository.checkoutCart(invoiceItems, phuongThucThanhToan, new PosCallback<InvoiceResult>() {
+        String promoToSend = (activePromotion != null && discountAmount > 0L) ? appliedPromoCode : "";
+        long discountToSend = (activePromotion != null && !promoToSend.isEmpty()) ? discountAmount : 0L;
+
+        PosCallback<InvoiceResult> checkoutCallback = new PosCallback<InvoiceResult>() {
             @Override
             public void onSuccess(InvoiceResult invoice) {
                 if (isFinishing() || isDestroyed()) return;
@@ -645,8 +709,22 @@ public class PosActivity extends AppCompatActivity {
                 Snackbar.make(rvCartItems, "Thanh toán thành công #" + invoice.getInvoiceCode(), Snackbar.LENGTH_SHORT).show();
                 showInvoiceDialog(invoice, () -> {
                     cartList.clear();
+                    activePromotion = null;
+                    appliedPromoCode = "";
+                    selectedPromoCode = "";
+                    discountAmount = 0L;
+                    if (edtPromoCode != null) {
+                        edtPromoCode.setText("");
+                    }
+                    if (btnClearPromo != null) {
+                        btnClearPromo.setVisibility(View.GONE);
+                    }
+                    if (tvPromoStatus != null) {
+                        tvPromoStatus.setVisibility(View.GONE);
+                    }
                     cartAdapter.notifyDataSetChanged();
                     onCartChanged();
+                    renderSuggestedPromoChips();
                     cardSummary.setVisibility(View.GONE);
                 });
             }
@@ -659,7 +737,19 @@ public class PosActivity extends AppCompatActivity {
                 Snackbar.make(rvCartItems, errText, Snackbar.LENGTH_LONG).show();
                 Toast.makeText(PosActivity.this, errText, Toast.LENGTH_LONG).show();
             }
-        });
+        };
+
+        if (posRepository instanceof ApiPosRepository) {
+            ((ApiPosRepository) posRepository).checkoutCart(
+                    invoiceItems,
+                    phuongThucThanhToan,
+                    promoToSend,
+                    discountToSend,
+                    checkoutCallback
+            );
+        } else {
+            posRepository.checkoutCart(invoiceItems, phuongThucThanhToan, checkoutCallback);
+        }
     }
 
     private void startBarcodeScan() {
@@ -691,13 +781,334 @@ public class PosActivity extends AppCompatActivity {
         });
     }
 
-    private void calculateTotalPrice() {
+    private long getCartSubtotal() {
         long total = 0L;
         for (CartItem item : cartList) {
             total += (long) (item.getPrice() * item.getQuantity());
         }
-        tvTotalPrice.setText(formatMoney(total));
-        btnCart.setText("Đơn hàng (" + cartList.size() + ")");
+        return total;
+    }
+
+    private void applyPromotionCode() {
+        String rawCode = edtPromoCode != null
+                ? edtPromoCode.getText().toString().trim().toUpperCase(Locale.ROOT)
+                : "";
+
+        if (rawCode.isEmpty()) {
+            clearAppliedPromotion();
+            return;
+        }
+
+        if (btnApplyPromo != null) {
+            btnApplyPromo.setEnabled(false);
+        }
+        setPromoStatus("Đang kiểm tra mã " + rawCode + "...", false);
+
+        ApiClient.getApiService(this)
+                .layDanhSachKhuyenMai(null, null, true, null, rawCode)
+                .enqueue(new Callback<List<KhuyenMai>>() {
+                    @Override
+                    public void onResponse(@NonNull Call<List<KhuyenMai>> call,
+                                           @NonNull Response<List<KhuyenMai>> response) {
+                        if (isFinishing() || isDestroyed()) return;
+                        if (btnApplyPromo != null) {
+                            btnApplyPromo.setEnabled(true);
+                        }
+
+                        if (!response.isSuccessful() || response.body() == null || response.body().isEmpty()) {
+                            activePromotion = null;
+                            appliedPromoCode = "";
+                            discountAmount = 0L;
+                            setPromoStatus("Không tìm thấy hoặc mã hết hiệu lực: " + rawCode, true);
+                            calculateTotalPrice();
+                            renderSuggestedPromoChips();
+                            return;
+                        }
+
+                        KhuyenMai matched = null;
+                        for (KhuyenMai km : response.body()) {
+                            if (km == null) continue;
+                            if (km.maKhuyenMai != null && rawCode.equalsIgnoreCase(km.maKhuyenMai.trim())) {
+                                matched = km;
+                                break;
+                            }
+                        }
+                        if (matched == null) {
+                            matched = response.body().get(0);
+                        }
+
+                        activePromotion = matched;
+                        appliedPromoCode = (matched.maKhuyenMai != null && !matched.maKhuyenMai.trim().isEmpty())
+                                ? matched.maKhuyenMai.trim().toUpperCase(Locale.ROOT)
+                                : rawCode;
+                        selectedPromoCode = appliedPromoCode;
+                        recalculateDiscount(getCartSubtotal(), true);
+                        calculateTotalPrice();
+                        renderSuggestedPromoChips();
+                    }
+
+                    @Override
+                    public void onFailure(@NonNull Call<List<KhuyenMai>> call, @NonNull Throwable t) {
+                        if (isFinishing() || isDestroyed()) return;
+                        if (btnApplyPromo != null) {
+                            btnApplyPromo.setEnabled(true);
+                        }
+                        activePromotion = null;
+                        appliedPromoCode = "";
+                        discountAmount = 0L;
+                        setPromoStatus("Lỗi tải khuyến mãi: " + t.getMessage(), true);
+                        calculateTotalPrice();
+                        renderSuggestedPromoChips();
+                    }
+                });
+    }
+
+    private void recalculateDiscount(long subtotal, boolean showFeedback) {
+        if (activePromotion == null || subtotal <= 0L) {
+            discountAmount = 0L;
+            if (showFeedback && !appliedPromoCode.isEmpty()) {
+                setPromoStatus("Giỏ hàng đang trống", true);
+            } else if (tvPromoStatus != null && selectedPromoCode.isEmpty()) {
+                tvPromoStatus.setVisibility(View.GONE);
+            }
+            return;
+        }
+
+        long minOrder = activePromotion.donHangToiThieu != null
+                ? Math.round(activePromotion.donHangToiThieu)
+                : 0L;
+        if (minOrder > 0L && subtotal < minOrder) {
+            discountAmount = 0L;
+            setPromoStatus("Cần đơn từ " + formatMoney(minOrder) + " để áp " + appliedPromoCode, true);
+            return;
+        }
+
+        String type = activePromotion.loaiKhuyenMai != null
+                ? activePromotion.loaiKhuyenMai.trim().toUpperCase(Locale.ROOT)
+                : "";
+        double rawValue = activePromotion.giaTriGiam;
+        long maxDiscount = activePromotion.giamToiDa != null
+                ? Math.round(activePromotion.giamToiDa)
+                : 0L;
+
+        long nextDiscount;
+        if (type.contains("PHAN_TRAM") || type.contains("PERCENT") || "%".equals(type)) {
+            nextDiscount = Math.round(subtotal * rawValue / 100.0);
+            if (maxDiscount > 0L) {
+                nextDiscount = Math.min(nextDiscount, maxDiscount);
+            }
+        } else {
+            nextDiscount = Math.round(rawValue);
+        }
+
+        discountAmount = Math.max(0L, Math.min(nextDiscount, subtotal));
+        if (showFeedback) {
+            setPromoStatus("Đã áp " + appliedPromoCode + " (-" + formatMoney(discountAmount) + ")", false);
+        }
+    }
+
+    private void loadSuggestedPromotions(boolean forceRefresh) {
+        if (chipGroupSuggestedPromos == null || isLoadingPromotions) return;
+        if (!forceRefresh && !availablePromotions.isEmpty()) {
+            renderSuggestedPromoChips();
+            return;
+        }
+
+        isLoadingPromotions = true;
+        ApiClient.getApiService(this)
+                .layDanhSachKhuyenMai(null, null, null, null, null)
+                .enqueue(new Callback<List<KhuyenMai>>() {
+                    @Override
+                    public void onResponse(@NonNull Call<List<KhuyenMai>> call,
+                                           @NonNull Response<List<KhuyenMai>> response) {
+                        isLoadingPromotions = false;
+                        if (isFinishing() || isDestroyed()) return;
+
+                        availablePromotions.clear();
+                        if (response.isSuccessful() && response.body() != null) {
+                            for (KhuyenMai km : response.body()) {
+                                if (km == null || km.maKhuyenMai == null || km.maKhuyenMai.trim().isEmpty()) {
+                                    continue;
+                                }
+                                if (km.trangThai != null && !km.trangThai.trim().isEmpty()) {
+                                    String st = km.trangThai.trim().toUpperCase(Locale.ROOT);
+                                    if ("HET_HAN".equals(st) || "DA_KET_THUC".equals(st) || "TAM_DUNG".equals(st) || "HUY".equals(st)) {
+                                        continue;
+                                    }
+                                }
+                                availablePromotions.add(km);
+                            }
+                            availablePromotions.sort((a, b) -> {
+                                boolean aPct = a.loaiKhuyenMai != null && a.loaiKhuyenMai.toUpperCase(Locale.ROOT).contains("PHAN_TRAM");
+                                boolean bPct = b.loaiKhuyenMai != null && b.loaiKhuyenMai.toUpperCase(Locale.ROOT).contains("PHAN_TRAM");
+                                if (aPct != bPct) return aPct ? -1 : 1;
+                                String codeA = a.maKhuyenMai != null ? a.maKhuyenMai : "";
+                                String codeB = b.maKhuyenMai != null ? b.maKhuyenMai : "";
+                                return codeA.compareToIgnoreCase(codeB);
+                            });
+                        }
+                        renderSuggestedPromoChips();
+                    }
+
+                    @Override
+                    public void onFailure(@NonNull Call<List<KhuyenMai>> call, @NonNull Throwable t) {
+                        isLoadingPromotions = false;
+                        if (isFinishing() || isDestroyed()) return;
+                        renderSuggestedPromoChips();
+                    }
+                });
+    }
+
+    private void renderSuggestedPromoChips() {
+        if (chipGroupSuggestedPromos == null) return;
+
+        chipGroupSuggestedPromos.removeAllViews();
+        if (availablePromotions.isEmpty()) {
+            if (tvSuggestedPromoLabel != null) tvSuggestedPromoLabel.setVisibility(View.GONE);
+            if (hsvSuggestedPromos != null) hsvSuggestedPromos.setVisibility(View.GONE);
+            return;
+        }
+
+        if (tvSuggestedPromoLabel != null) tvSuggestedPromoLabel.setVisibility(View.VISIBLE);
+        if (hsvSuggestedPromos != null) hsvSuggestedPromos.setVisibility(View.VISIBLE);
+
+        long subtotal = getCartSubtotal();
+
+        for (KhuyenMai km : availablePromotions) {
+            String code = km.maKhuyenMai.trim().toUpperCase(Locale.ROOT);
+            long minOrder = km.donHangToiThieu != null ? Math.round(km.donHangToiThieu) : 0L;
+            boolean eligible = subtotal >= minOrder;
+
+            boolean isPercent = km.loaiKhuyenMai != null
+                    && (km.loaiKhuyenMai.toUpperCase(Locale.ROOT).contains("PHAN_TRAM")
+                    || km.loaiKhuyenMai.toUpperCase(Locale.ROOT).contains("PERCENT")
+                    || "%".equals(km.loaiKhuyenMai.trim()));
+
+            String suffix = isPercent
+                    ? (" -" + Math.round(km.giaTriGiam) + "%")
+                    : (" -" + formatMoney(Math.round(km.giaTriGiam)));
+
+            String statusTag = "";
+            if (km.trangThai != null) {
+                String st = km.trangThai.trim().toUpperCase(Locale.ROOT);
+                if (st.contains("SAP_HET") || st.contains("CAN_HAN")) {
+                    statusTag = " · Sắp hết";
+                }
+            }
+
+            Chip chip = new Chip(this);
+            chip.setText(code + suffix + statusTag);
+            chip.setCheckable(true);
+            chip.setCheckedIconVisible(false);
+            chip.setEnabled(eligible);
+            chip.setAlpha(eligible ? 1f : 0.45f);
+            boolean isSelected = code.equalsIgnoreCase(selectedPromoCode);
+            boolean isApplied = code.equalsIgnoreCase(appliedPromoCode) && activePromotion != null;
+            chip.setChecked(isSelected || isApplied);
+            stylePromoChip(chip, isSelected || isApplied, eligible);
+
+            chip.setOnClickListener(v -> {
+                selectedPromoCode = code;
+                if (edtPromoCode != null) {
+                    edtPromoCode.setText(code);
+                    edtPromoCode.setSelection(code.length());
+                }
+                if (!appliedPromoCode.isEmpty() && !appliedPromoCode.equalsIgnoreCase(code) && activePromotion != null) {
+                    setPromoStatus("Đang chọn " + code + " (đang áp " + appliedPromoCode + ") — bấm Áp dụng để đổi", false);
+                } else {
+                    setPromoStatus("Đã chọn " + code + " — bấm Áp dụng để giảm giá", false);
+                }
+                renderSuggestedPromoChips();
+            });
+
+            chipGroupSuggestedPromos.addView(chip);
+        }
+    }
+
+    private void stylePromoChip(Chip chip, boolean active, boolean eligible) {
+        if (chip == null) return;
+        if (!eligible) {
+            chip.setChipBackgroundColor(android.content.res.ColorStateList.valueOf(Color.parseColor("#F3F0F7")));
+            chip.setTextColor(Color.parseColor("#8E869E"));
+            return;
+        }
+        int bg = Color.parseColor(active ? "#3B2B68" : "#EFE9F7");
+        int fg = Color.parseColor(active ? "#FFFFFF" : "#2A2238");
+        chip.setChipBackgroundColor(android.content.res.ColorStateList.valueOf(bg));
+        chip.setTextColor(fg);
+    }
+
+    private void updatePaymentChipStyles() {
+        com.google.android.material.button.MaterialButton btnCash = findViewById(R.id.btnPayCash);
+        com.google.android.material.button.MaterialButton btnTransfer = findViewById(R.id.btnPayTransfer);
+        com.google.android.material.button.MaterialButton btnWallet = findViewById(R.id.btnPayWallet);
+
+        styleSinglePaymentButton(btnCash, "TIEN_MAT".equals(selectedPaymentMethod));
+        styleSinglePaymentButton(btnTransfer, "CHUYEN_KHOAN".equals(selectedPaymentMethod));
+        styleSinglePaymentButton(btnWallet, "VI_DIEN_TU".equals(selectedPaymentMethod));
+    }
+
+    private void styleSinglePaymentButton(com.google.android.material.button.MaterialButton btn, boolean isSelected) {
+        if (btn == null) return;
+        btn.setChecked(isSelected);
+        int bgColor = Color.parseColor(isSelected ? "#3B2B68" : "#FFFFFF");
+        int strokeColor = Color.parseColor(isSelected ? "#3B2B68" : "#D5C8E8");
+        int textColor = Color.parseColor(isSelected ? "#FFFFFF" : "#2A2238");
+
+        btn.setBackgroundTintList(android.content.res.ColorStateList.valueOf(bgColor));
+        btn.setStrokeColor(android.content.res.ColorStateList.valueOf(strokeColor));
+        btn.setTextColor(textColor);
+    }
+
+    private void clearAppliedPromotion() {
+        activePromotion = null;
+        appliedPromoCode = "";
+        selectedPromoCode = "";
+        discountAmount = 0L;
+        if (edtPromoCode != null) {
+            edtPromoCode.setText("");
+        }
+        if (btnClearPromo != null) {
+            btnClearPromo.setVisibility(View.GONE);
+        }
+        setPromoStatus("Đã bỏ chọn khuyến mãi", false);
+        calculateTotalPrice();
+        renderSuggestedPromoChips();
+    }
+
+    private void setPromoStatus(String message, boolean isError) {
+        if (tvPromoStatus == null) return;
+        tvPromoStatus.setVisibility(View.VISIBLE);
+        tvPromoStatus.setText(message);
+        tvPromoStatus.setTextColor(Color.parseColor(isError ? "#DC2626" : "#5B4B8C"));
+    }
+
+    private void calculateTotalPrice() {
+        long subtotal = getCartSubtotal();
+        if (activePromotion != null) {
+            recalculateDiscount(subtotal, false);
+        } else {
+            discountAmount = 0L;
+        }
+        long finalTotal = Math.max(0L, subtotal - discountAmount);
+
+        if (tvSubtotalPrice != null) {
+            tvSubtotalPrice.setText(formatMoney(subtotal));
+        }
+        if (tvDiscountPrice != null) {
+            tvDiscountPrice.setText("-" + formatMoney(discountAmount));
+            tvDiscountPrice.setTextColor(Color.parseColor(discountAmount > 0L ? "#0F766E" : "#6B627D"));
+        }
+        if (btnClearPromo != null) {
+            boolean hasApplied = activePromotion != null && !appliedPromoCode.isEmpty() && discountAmount > 0L;
+            btnClearPromo.setVisibility(hasApplied ? View.VISIBLE : View.GONE);
+        }
+        if (tvTotalPrice != null) {
+            tvTotalPrice.setText(formatMoney(finalTotal));
+        }
+        if (btnCart != null) {
+            btnCart.setText("Đơn hàng (" + cartList.size() + ")");
+        }
     }
 
     @Override

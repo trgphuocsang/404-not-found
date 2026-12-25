@@ -11,6 +11,7 @@ import '../services/api_client.dart';
 import '../services/avatar_picker.dart' as avatar_picker;
 import '../services/passkey_service.dart';
 import '../services/security_local_store.dart';
+import '../widgets/dispose_on_unmount.dart';
 
 class _SecuritySettingItem {
   final String title;
@@ -306,8 +307,16 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen>
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (sheetContext, setSheetState) => SafeArea(
+      builder: (sheetContext) => DisposeOnUnmount(
+        notifiers: [
+          nameController,
+          phoneController,
+          emailController,
+          bioController,
+          avatarController,
+        ],
+        child: StatefulBuilder(
+          builder: (sheetContext, setSheetState) => SafeArea(
           child: Padding(
             padding: EdgeInsets.fromLTRB(
               20,
@@ -613,14 +622,9 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen>
             ),
           ),
         ),
+        ),
       ),
-    ).whenComplete(() {
-      nameController.dispose();
-      phoneController.dispose();
-      emailController.dispose();
-      bioController.dispose();
-      avatarController.dispose();
-    });
+    );
   }
 
   bool _isHttpUrl(String value) {
@@ -639,10 +643,11 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen>
   }) async {
     final controller = TextEditingController(text: initialValue);
     String? errorText;
-    try {
-      return await showDialog<String>(
-        context: context,
-        builder: (dialogContext) => StatefulBuilder(
+    return await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => DisposeOnUnmount(
+        notifiers: [controller],
+        child: StatefulBuilder(
           builder: (dialogContext, setDialogState) => AlertDialog(
             title: Text(title),
             content: TextField(
@@ -675,10 +680,8 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen>
             ],
           ),
         ),
-      );
-    } finally {
-      controller.dispose();
-    }
+      ),
+    );
   }
 
   Future<bool> _saveLocalValue({
@@ -934,10 +937,11 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen>
           : '',
     );
     String? errorText;
-    try {
-      return await showDialog<String>(
-        context: context,
-        builder: (dialogContext) => StatefulBuilder(
+    return await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => DisposeOnUnmount(
+        notifiers: [controller],
+        child: StatefulBuilder(
           builder: (dialogContext, setDialogState) => AlertDialog(
             title: Text('Xác nhận liên kết $network'),
             content: Column(
@@ -1000,10 +1004,8 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen>
             ],
           ),
         ),
-      );
-    } finally {
-      controller.dispose();
-    }
+      ),
+    );
   }
 
   Future<bool> _confirmSocialUnlink(String network) async {
@@ -1158,19 +1160,21 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen>
   }
 
   Future<void> _changePassword() async {
-    final oldPassword = TextEditingController();
-    final newPassword = TextEditingController();
-    final confirmPassword = TextEditingController();
-    String? errorText;
     try {
       final preferences = await SharedPreferences.getInstance();
       if (!mounted) return;
       final existingHash = preferences.getString(_passwordHashKey);
+      final oldPassword = TextEditingController();
+      final newPassword = TextEditingController();
+      final confirmPassword = TextEditingController();
+      String? errorText;
       bool? submitted;
       submitted = await showDialog<bool>(
         context: context,
-        builder: (dialogContext) => StatefulBuilder(
-          builder: (dialogContext, setDialogState) => AlertDialog(
+        builder: (dialogContext) => DisposeOnUnmount(
+          notifiers: [oldPassword, newPassword, confirmPassword],
+          child: StatefulBuilder(
+            builder: (dialogContext, setDialogState) => AlertDialog(
             title: const Text('Đổi mật khẩu'),
             content: SingleChildScrollView(
               child: Column(
@@ -1257,6 +1261,7 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen>
             ],
           ),
         ),
+        ),
       );
       if (submitted != true) return;
       final hashSaved = await preferences.setString(
@@ -1276,10 +1281,6 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen>
       );
     } catch (error) {
       _showMessage('Không ghi nhận được yêu cầu đổi mật khẩu: $error');
-    } finally {
-      oldPassword.dispose();
-      newPassword.dispose();
-      confirmPassword.dispose();
     }
   }
 

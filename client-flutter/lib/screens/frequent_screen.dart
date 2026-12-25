@@ -4,6 +4,7 @@ import '../models/product.dart';
 import '../services/api_client.dart';
 import '../services/cart_controller.dart';
 import '../services/frequent_notification_service.dart';
+import '../widgets/dispose_on_unmount.dart';
 import '../widgets/product_image.dart';
 
 class FrequentScreen extends StatefulWidget {
@@ -100,31 +101,33 @@ class _FrequentScreenState extends State<FrequentScreen> {
 
     final nextQty = await showDialog<int>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Số lượng mặc định'),
-        content: TextField(
-          controller: ctrl,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(border: OutlineInputBorder()),
+      builder: (ctx) => DisposeOnUnmount(
+        notifiers: [ctrl],
+        child: AlertDialog(
+          title: const Text('Số lượng mặc định'),
+          content: TextField(
+            controller: ctrl,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(border: OutlineInputBorder()),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Hủy'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final parsed = int.tryParse(ctrl.text.trim());
+                if (parsed != null && parsed > 0) {
+                  Navigator.pop(ctx, parsed);
+                }
+              },
+              child: const Text('Lưu'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Hủy'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final parsed = int.tryParse(ctrl.text.trim());
-              if (parsed != null && parsed > 0) {
-                Navigator.pop(ctx, parsed);
-              }
-            },
-            child: const Text('Lưu'),
-          ),
-        ],
       ),
     );
-    ctrl.dispose();
     if (nextQty == null) return;
 
     try {

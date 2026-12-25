@@ -2,8 +2,11 @@ package com.nhom404.bachhoa.admin;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -16,6 +19,8 @@ import com.google.android.material.color.MaterialColors;
 
 import androidx.annotation.StringRes;
 
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.color.MaterialColors;
 import com.google.gson.JsonObject;
 import com.nhom404.bachhoa.admin.network.ApiClient;
 import com.nhom404.bachhoa.admin.session.SessionManager;
@@ -58,7 +63,6 @@ public class MainActivity extends NavigationActivity {
         homeAlerts = new HomeAlertsController(this);
 
         btnRetrySession.setOnClickListener(view -> checkSession());
-
     }
 
     @Override
@@ -72,7 +76,9 @@ public class MainActivity extends NavigationActivity {
             openLogin();
             return;
         }
-        if (!sessionValidated) checkSession();
+        if (!sessionValidated) {
+            checkSession();
+        }
     }
 
     private void checkSession() {
@@ -86,7 +92,6 @@ public class MainActivity extends NavigationActivity {
         tvSessionStatus.setVisibility(View.VISIBLE);
         tvSessionStatus.setText(R.string.session_checking);
 
-        // Ghi nhớ token để bỏ qua phản hồi thuộc phiên cũ
         String requestToken = sessionManager.getAccessToken();
         sessionCall = ApiClient.getApiService(this).getCurrentUser();
         sessionCall.enqueue(new Callback<JsonObject>() {
@@ -102,7 +107,6 @@ public class MainActivity extends NavigationActivity {
                 progressSession.setVisibility(View.GONE);
 
                 if (response.code() == 401) {
-                    // AuthInterceptor đảm nhiệm xóa phiên và điều hướng
                     return;
                 }
                 if (!response.isSuccessful()) {
@@ -115,8 +119,6 @@ public class MainActivity extends NavigationActivity {
                 }
 
                 JsonObject body = response.body();
-
-                // /auth/toi trả vai_tro và trang_thai dạng snake_case
                 String role = readString(body, "vai_tro");
                 String status = readString(body, "trang_thai");
                 if (!isAdminRole(role) || !"HOAT_DONG".equals(status)) {
@@ -182,13 +184,11 @@ public class MainActivity extends NavigationActivity {
         shortcutCount = 0;
 
         int roleLabel;
-
         boolean isOwner = "CHU_CUA_HANG".equals(role);
         boolean isSalesStaff = "NHAN_VIEN_BAN_HANG".equals(role);
 
         if (isOwner) {
             roleLabel = R.string.home_owner;
-
             addSaleFeature();
             addFeature(R.string.home_categories, CategoryActivity.class);
             addFeature(R.string.home_products, ProductListActivity.class);
@@ -199,25 +199,19 @@ public class MainActivity extends NavigationActivity {
             addReportsFeature();
             addPromotionsFeature();
             addProfileFeature();
-
         } else if (isSalesStaff) {
             roleLabel = R.string.home_sales_staff;
-
             addSaleFeature();
             addOrdersFeature();
             addProfileFeature();
-
         } else {
             roleLabel = R.string.home_delivery_staff;
-
             addOrdersFeature();
             addProfileFeature();
         }
 
         TextView tvRole = findViewById(R.id.tvRole);
-        tvRole.setText(
-                getString(R.string.home_role, getString(roleLabel))
-        );
+        tvRole.setText(getString(R.string.home_role, getString(roleLabel)));
         if (homeAlerts != null) {
             homeAlerts.setRole(role);
             homeAlerts.refresh();
@@ -291,10 +285,6 @@ public class MainActivity extends NavigationActivity {
         addFeatureButton(R.string.profile_title, () -> startActivity(new Intent(this, ProfileActivity.class)));
     }
 
-    private void addPendingFeature(@StringRes int titleRes) {
-        addFeatureButton(titleRes, () -> Toast.makeText(this, R.string.feature_pending, Toast.LENGTH_SHORT).show());
-    }
-
     private void addFeatureButton(@StringRes int titleRes, Runnable action) {
         if (shortcutRow == null) {
             shortcutRow = new LinearLayout(this);
@@ -343,14 +333,24 @@ public class MainActivity extends NavigationActivity {
         cardParams.setMargins(dp(6), 0, dp(6), dp(12));
         shortcutRow.addView(card, cardParams);
         shortcutCount++;
-        if (shortcutCount == 2) shortcutRow = null;
+        if (shortcutCount == 2) {
+            shortcutRow = null;
+        }
     }
 
     private int iconFor(int titleRes) {
-        if (titleRes == R.string.home_products || titleRes == R.string.home_categories) return R.drawable.ic_nav_products;
-        if (titleRes == R.string.home_orders) return R.drawable.ic_nav_orders;
-        if (titleRes == R.string.home_sales) return R.drawable.ic_nav_sales;
-        if (titleRes == R.string.profile_title) return R.drawable.ic_nav_profile;
+        if (titleRes == R.string.home_products || titleRes == R.string.home_categories) {
+            return R.drawable.ic_nav_products;
+        }
+        if (titleRes == R.string.home_orders) {
+            return R.drawable.ic_nav_orders;
+        }
+        if (titleRes == R.string.home_sales) {
+            return R.drawable.ic_nav_sales;
+        }
+        if (titleRes == R.string.profile_title) {
+            return R.drawable.ic_nav_profile;
+        }
         return R.drawable.ic_nav_home;
     }
 
@@ -373,7 +373,9 @@ public class MainActivity extends NavigationActivity {
         if (sessionCall != null) {
             sessionCall.cancel();
         }
-        if (homeAlerts != null) homeAlerts.dispose();
+        if (homeAlerts != null) {
+            homeAlerts.dispose();
+        }
         super.onDestroy();
     }
 }
