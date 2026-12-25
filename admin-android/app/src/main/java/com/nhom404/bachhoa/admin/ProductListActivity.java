@@ -10,6 +10,7 @@ import android.os.Looper;
 import android.provider.OpenableColumns;
 import android.net.Uri;
 import android.widget.ArrayAdapter;
+import android.widget.AutoCompleteTextView;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.Spinner;
@@ -291,7 +292,9 @@ public class ProductListActivity extends NavigationActivity {
         EditText barcode = form.findViewById(R.id.productBarcode);
         EditText name = form.findViewById(R.id.productName);
         Spinner categorySpinner = form.findViewById(R.id.productCategory);
-        EditText unit = form.findViewById(R.id.productUnit);
+        AutoCompleteTextView unit = form.findViewById(R.id.productUnit);
+        unit.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_dropdown_item_1line,
+                new String[] {"cái", "chai", "lọ", "gói", "hộp", "thùng", "kg", "g", "lít", "ml", "bịch", "vỉ"}));
         EditText price = form.findViewById(R.id.productPrice);
         EditText minimum = form.findViewById(R.id.productMinimumStock);
         EditText description = form.findViewById(R.id.productDescription);

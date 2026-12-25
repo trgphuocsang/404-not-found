@@ -31,7 +31,7 @@
     <string name="open_connection_check">Kiểm tra kết nối</string>
 
 <!--    Home -->
-    <string name="home_title">Quản lý cửa hàng</string>
+    <string name="home_title">Quản lý cửa hàngậy</string>
     <string name="home_role">Vai trò: %1$s</string>
     <string name="home_owner">Chủ cửa hàng</string>
     <string name="home_sales_staff">Nhân viên bán hàng</string>
