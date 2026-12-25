@@ -107,7 +107,9 @@ public class OrdersAdapter extends RecyclerView.Adapter<OrdersAdapter.OrderViewH
                 || DeliveryOrder.STATUS_CANCELLED.equals(status)
                 || "HOAN_THANH".equals(status);
 
-        boolean canAssign = !shipperMode && !isCompleted;
+        boolean canAssign = !shipperMode
+                && (DeliveryOrder.STATUS_PENDING.equals(status)
+                || DeliveryOrder.STATUS_CONFIRMED.equals(status));
         holder.btnAssignShipper.setVisibility(canAssign ? View.VISIBLE : View.GONE);
         holder.btnAssignShipper.setEnabled(canAssign);
         holder.btnAssignShipper.setOnClickListener(v -> {
