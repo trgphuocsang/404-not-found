@@ -15,6 +15,11 @@ public class DeliveryOrder {
     private final long totalAmount;
     private String status;
     private String assignedShipper;
+    private final String paymentMethod;
+    private String paymentStatus;
+    private final String deliverySlot;
+    private final String expectedDeliveryDate;
+    private String cancelReason;
 
     public DeliveryOrder(
             String orderCode,
@@ -26,6 +31,25 @@ public class DeliveryOrder {
             String status,
             String assignedShipper
     ) {
+        this(orderCode, customerName, customerPhone, address, itemsSummary,
+                totalAmount, status, assignedShipper, "", "", "", "", "");
+    }
+
+    public DeliveryOrder(
+            String orderCode,
+            String customerName,
+            String customerPhone,
+            String address,
+            String itemsSummary,
+            long totalAmount,
+            String status,
+            String assignedShipper,
+            String paymentMethod,
+            String paymentStatus,
+            String deliverySlot,
+            String expectedDeliveryDate,
+            String cancelReason
+    ) {
         this.orderCode = orderCode;
         this.customerName = customerName;
         this.customerPhone = customerPhone;
@@ -34,6 +58,11 @@ public class DeliveryOrder {
         this.totalAmount = totalAmount;
         this.status = status;
         this.assignedShipper = assignedShipper;
+        this.paymentMethod = paymentMethod;
+        this.paymentStatus = paymentStatus;
+        this.deliverySlot = deliverySlot;
+        this.expectedDeliveryDate = expectedDeliveryDate;
+        this.cancelReason = cancelReason;
     }
 
     public String getOrderCode() {
@@ -74,6 +103,34 @@ public class DeliveryOrder {
 
     public void setAssignedShipper(String assignedShipper) {
         this.assignedShipper = assignedShipper;
+    }
+
+    public String getPaymentMethod() {
+        return paymentMethod;
+    }
+
+    public String getPaymentStatus() {
+        return paymentStatus;
+    }
+
+    public void setPaymentStatus(String paymentStatus) {
+        this.paymentStatus = paymentStatus;
+    }
+
+    public String getDeliverySlot() {
+        return deliverySlot;
+    }
+
+    public String getExpectedDeliveryDate() {
+        return expectedDeliveryDate;
+    }
+
+    public String getCancelReason() {
+        return cancelReason;
+    }
+
+    public void setCancelReason(String cancelReason) {
+        this.cancelReason = cancelReason;
     }
 
     public String getNextWorkflowStatus() {

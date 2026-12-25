@@ -66,6 +66,24 @@
         android:textColor="#5E566E"
         android:textSize="13.5sp" />
 
+    <TextView
+        android:id="@+id/tvPaymentInfo"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="3dp"
+        android:text="Thanh toán: Tiền mặt • Chưa thanh toán"
+        android:textColor="#5E566E"
+        android:textSize="13sp" />
+
+    <TextView
+        android:id="@+id/tvCancelReason"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="3dp"
+        android:textColor="#8C2D46"
+        android:textSize="13sp"
+        android:visibility="gone" />
+
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
@@ -129,7 +147,8 @@
             app:cornerRadius="10dp" />
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnAdvanceStatus"
+            android:id="@+id/btnCancelOrder"
+            style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="0dp"
             android:layout_height="40dp"
             android:layout_marginStart="6dp"
@@ -140,11 +159,29 @@
             android:maxLines="1"
             android:minHeight="0dp"
             android:paddingHorizontal="6dp"
-            android:text="Hoàn tất"
+            android:text="Hủy đơn"
             android:textAllCaps="false"
-            android:textColor="#FFFFFF"
+            android:textColor="#B3261E"
             android:textSize="12sp"
-            app:backgroundTint="#5B4B8C"
-            app:cornerRadius="10dp" />
+            app:cornerRadius="10dp"
+            app:strokeColor="#E5B8B5" />
     </LinearLayout>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnAdvanceStatus"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:layout_marginTop="8dp"
+        android:ellipsize="end"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:maxLines="1"
+        android:minHeight="0dp"
+        android:paddingHorizontal="10dp"
+        android:text="Hoàn tất"
+        android:textAllCaps="false"
+        android:textColor="#FFFFFF"
+        android:textSize="13sp"
+        app:backgroundTint="#5B4B8C"
+        app:cornerRadius="10dp" />
 </LinearLayout>
