@@ -24,6 +24,8 @@ const _cancelReasons = [
   'Lý do khác',
 ];
 
+final Map<int, String> _sessionCancelReasons = {};
+
 Future<String?> _showCancellationReasonDialog(
   BuildContext context,
   String title,
@@ -39,11 +41,18 @@ Future<String?> _showCancellationReasonDialog(
           mainAxisSize: MainAxisSize.min,
           children: [
             DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue: selectedReason,
               items: _cancelReasons
                   .map(
-                    (reason) =>
-                        DropdownMenuItem(value: reason, child: Text(reason)),
+                    (reason) => DropdownMenuItem(
+                      value: reason,
+                      child: Text(
+                        reason,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   )
                   .toList(),
               onChanged: (value) {
@@ -1660,6 +1669,7 @@ class _OrderListScreenState extends State<OrderListScreen>
 
     try {
       await _orderService.cancelOrder(id, reason: reason);
+      _sessionCancelReasons[id] = reason;
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
@@ -1759,7 +1769,9 @@ class _OrderListScreenState extends State<OrderListScreen>
       if (rawItems is! List) {
         throw const FormatException('Đơn hàng không có danh sách món.');
       }
-      await _reorderItems(rawItems.whereType<Map<String, dynamic>>().toList());
+      await _reorderItems(
+        rawItems.whereType<Map<String, dynamic>>().toList(),
+      );
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -1836,7 +1848,7 @@ class _OrderListScreenState extends State<OrderListScreen>
     final rawItems = order['chi_tiet'] ?? order['chiTiet'];
     final reviewsToSave = <Map<String, dynamic>>[];
 
-    if (rawItems is List && rawItems.isNotEmpty) {
+    if (rawItems is List<dynamic> && rawItems.isNotEmpty) {
       for (var index = 0; index < rawItems.length; index++) {
         final item = rawItems[index];
         if (item is! Map<String, dynamic>) continue;
@@ -2269,11 +2281,11 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             data['chi_tiet'] ??
             orderMap?['chiTiet'] ??
             const [];
-        if (rawItems is List) {
+        if (rawItems is List<dynamic>) {
           detailItems = rawItems.whereType<Map<String, dynamic>>().toList();
         }
         final rawHistory = data['lichSu'] ?? data['lich_su'] ?? const [];
-        if (rawHistory is List) {
+        if (rawHistory is List<dynamic>) {
           history = rawHistory.whereType<Map<String, dynamic>>().toList();
         }
       }
@@ -2309,6 +2321,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     setState(() => _isCancelling = true);
     try {
       await widget.orderService.cancelOrder(widget.orderId, reason: reason);
+      _sessionCancelReasons[widget.orderId] = reason;
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Đã hủy đơn hàng.')));
@@ -2548,7 +2561,17 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
   Widget _buildTracking(String status) {
     if (orderStatusStage(status) == OrderStatusStage.cancelled) {
-      final reason = (_order?['ly_do_huy'] ?? '').toString();
+      final orderMap = _order ?? const <String, dynamic>{};
+      final reason = (_sessionCancelReasons[widget.orderId] ??
+              orderMap['ly_do_huy'] ??
+              orderMap['lyDoHuy'] ??
+              orderMap['ly_do'] ??
+              orderMap['cancel_reason'] ??
+              orderMap['cancelReason'] ??
+              _metadataText(orderMap, 'CANCEL_REASON') ??
+              '')
+          .toString()
+          .trim();
       return Card(
         color: Theme.of(context).colorScheme.errorContainer,
         child: ListTile(
@@ -2558,12 +2581,13 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           ),
           title: const Text('Đã hủy'),
           subtitle: Text(
-            reason.isEmpty ? 'Đơn hàng đã được hủy.' : 'Lý do: $reason',
+            reason.isEmpty
+                ? 'Đơn hàng đã được hủy.'
+                : 'Đơn hàng đã được hủy.\nLý do: $reason',
           ),
         ),
       );
     }
-
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
