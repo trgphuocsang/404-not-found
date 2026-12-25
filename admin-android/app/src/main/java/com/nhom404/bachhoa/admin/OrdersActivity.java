@@ -496,7 +496,7 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
 
         String targetStatus = resolveStatusForAssign(order.getStatus());
         if (targetStatus == null) {
-            Toast.makeText(this, "Đơn đã kết thúc, không thể gán nhân viên giao", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Chỉ được gán hoặc đổi nhân viên giao khi đơn chưa giao", Toast.LENGTH_SHORT).show();
             return;
         }
 
@@ -610,11 +610,9 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
     }
 
     private String resolveStatusForAssign(String currentStatus) {
-        if ("CHO_XAC_NHAN".equals(currentStatus)) {
-            return "DA_XAC_NHAN";
-        }
-        if ("DA_XAC_NHAN".equals(currentStatus) || "DANG_GIAO".equals(currentStatus)) {
-            return currentStatus;
+        if (DeliveryOrder.STATUS_PENDING.equals(currentStatus)
+                || DeliveryOrder.STATUS_CONFIRMED.equals(currentStatus)) {
+            return DeliveryOrder.STATUS_CONFIRMED;
         }
         return null;
     }
