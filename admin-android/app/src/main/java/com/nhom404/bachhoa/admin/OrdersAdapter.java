@@ -18,22 +18,17 @@ import java.util.Locale;
 public class OrdersAdapter extends RecyclerView.Adapter<OrdersAdapter.OrderViewHolder> {
 
     public interface OnOrderActionListener {
+        void onCancelOrder(DeliveryOrder order, int position);
         void onViewDetail(DeliveryOrder order);
         void onAssignShipper(DeliveryOrder order, int position);
-        void onCancelOrder(DeliveryOrder order, int position);
         void onAdvanceStatus(DeliveryOrder order, int position);
     }
 
     private final List<DeliveryOrder> orders = new ArrayList<>();
     private final OnOrderActionListener listener;
-    private boolean shipperMode;
 
     public OrdersAdapter(OnOrderActionListener listener) {
         this.listener = listener;
-    }
-
-    public void setShipperMode(boolean shipperMode) {
-        this.shipperMode = shipperMode;
     }
 
     public void setOrders(List<DeliveryOrder> newOrders) {
@@ -75,24 +70,6 @@ public class OrdersAdapter extends RecyclerView.Adapter<OrdersAdapter.OrderViewH
                 : order.getAssignedShipper();
         holder.tvAssignedShipper.setText("Nhân viên giao: " + shipper);
 
-        String paymentSummary = formatPaymentSummary(order.getPaymentMethod(), order.getPaymentStatus());
-        if (paymentSummary.isEmpty()) {
-            holder.tvPaymentInfo.setVisibility(View.GONE);
-        } else {
-            holder.tvPaymentInfo.setVisibility(View.VISIBLE);
-            holder.tvPaymentInfo.setText("Thanh toán: " + paymentSummary);
-        }
-
-        String cancelReason = order.getCancelReason();
-        if (DeliveryOrder.STATUS_CANCELLED.equals(status)
-                && cancelReason != null
-                && !cancelReason.trim().isEmpty()) {
-            holder.tvCancelReason.setVisibility(View.VISIBLE);
-            holder.tvCancelReason.setText("Lý do hủy: " + cancelReason.trim());
-        } else {
-            holder.tvCancelReason.setVisibility(View.GONE);
-        }
-
         String formattedMoney = String.format(Locale.getDefault(), "%,d đ", order.getTotalAmount())
                 .replace(',', '.');
         holder.tvOrderTotal.setText("Tổng tiền: " + formattedMoney);
@@ -107,37 +84,27 @@ public class OrdersAdapter extends RecyclerView.Adapter<OrdersAdapter.OrderViewH
                 || DeliveryOrder.STATUS_CANCELLED.equals(status)
                 || "HOAN_THANH".equals(status);
 
-        boolean canAssign = !shipperMode
-                && (DeliveryOrder.STATUS_PENDING.equals(status)
-                || DeliveryOrder.STATUS_CONFIRMED.equals(status));
-        holder.btnAssignShipper.setVisibility(canAssign ? View.VISIBLE : View.GONE);
-        holder.btnAssignShipper.setEnabled(canAssign);
+        holder.btnAssignShipper.setEnabled(!isCompleted);
         holder.btnAssignShipper.setOnClickListener(v -> {
             if (listener != null) {
                 int adapterPos = holder.getBindingAdapterPosition();
                 listener.onAssignShipper(order, adapterPos != RecyclerView.NO_POSITION ? adapterPos : position);
             }
         });
-
-        boolean canCancel = !isCompleted
-                && (!shipperMode || !DeliveryOrder.STATUS_PENDING.equals(status));
-        holder.btnCancelOrder.setVisibility(canCancel ? View.VISIBLE : View.GONE);
+        boolean canCancel = !isCompleted;
         holder.btnCancelOrder.setEnabled(canCancel);
-        holder.btnCancelOrder.setText(shipperMode ? "Thất bại" : "Hủy đơn");
+        holder.btnCancelOrder.setAlpha(canCancel ? 1.0f : 0.4f);
         holder.btnCancelOrder.setOnClickListener(v -> {
-            if (listener != null) {
-                int adapterPos = holder.getBindingAdapterPosition();
-                listener.onCancelOrder(order, adapterPos != RecyclerView.NO_POSITION ? adapterPos : position);
+            if (!canCancel || listener == null) {
+                return;
             }
+            int adapterPos = holder.getBindingAdapterPosition();
+            listener.onCancelOrder(order, adapterPos != RecyclerView.NO_POSITION ? adapterPos : position);
         });
 
         String nextStatus = isCompleted ? null : order.getNextWorkflowStatus();
-        if (shipperMode && DeliveryOrder.STATUS_PENDING.equals(status)) {
-            nextStatus = null;
-        }
         boolean canAdvance = nextStatus != null;
-        holder.btnAdvanceStatus.setVisibility(canAdvance ? View.VISIBLE : View.GONE);
-        holder.btnAdvanceStatus.setText(canAdvance ? order.getNextActionLabel() : "Hoàn tất");
+        holder.btnAdvanceStatus.setText(isCompleted ? "Hoàn tất" : order.getNextActionLabel());
         holder.btnAdvanceStatus.setEnabled(canAdvance);
         holder.btnAdvanceStatus.setBackgroundTintList(
                 ColorStateList.valueOf(canAdvance ? 0xFF5B4B8C : 0xFFD8D2E2));
@@ -219,62 +186,17 @@ public class OrdersAdapter extends RecyclerView.Adapter<OrdersAdapter.OrderViewH
         }
     }
 
-    public static String formatPaymentSummary(String method, String payStatus) {
-        String methodLabel = formatPaymentMethod(method);
-        String statusLabel = formatPaymentStatus(payStatus);
-        if (methodLabel.isEmpty()) {
-            return statusLabel;
-        }
-        if (statusLabel.isEmpty()) {
-            return methodLabel;
-        }
-        return methodLabel + " • " + statusLabel;
-    }
-
-    public static String formatPaymentMethod(String method) {
-        if (method == null || method.trim().isEmpty()) {
-            return "";
-        }
-        switch (method.trim()) {
-            case "TIEN_MAT":
-                return "Tiền mặt (COD)";
-            case "CHUYEN_KHOAN":
-                return "Chuyển khoản";
-            case "VI_DIEN_TU":
-                return "Ví điện tử";
-            default:
-                return method.replace('_', ' ');
-        }
-    }
-
-    public static String formatPaymentStatus(String payStatus) {
-        if (payStatus == null || payStatus.trim().isEmpty()) {
-            return "";
-        }
-        switch (payStatus.trim()) {
-            case "DA_THANH_TOAN":
-                return "Đã thanh toán";
-            case "CHUA_THANH_TOAN":
-                return "Chưa thu tiền";
-            default:
-                return payStatus.replace('_', ' ');
-        }
-    }
-
     static class OrderViewHolder extends RecyclerView.ViewHolder {
         final TextView tvOrderCode;
         final TextView tvOrderStatus;
         final TextView tvCustomerInfo;
         final TextView tvDeliveryAddress;
         final TextView tvAssignedShipper;
-        final TextView tvPaymentInfo;
-        final TextView tvCancelReason;
         final TextView tvOrderTotal;
         final Button btnOrderDetail;
         final Button btnAssignShipper;
-        final Button btnCancelOrder;
         final Button btnAdvanceStatus;
-
+        final Button btnCancelOrder;
         OrderViewHolder(@NonNull View itemView) {
             super(itemView);
             tvOrderCode = itemView.findViewById(R.id.tvOrderCode);
@@ -282,13 +204,10 @@ public class OrdersAdapter extends RecyclerView.Adapter<OrdersAdapter.OrderViewH
             tvCustomerInfo = itemView.findViewById(R.id.tvCustomerInfo);
             tvDeliveryAddress = itemView.findViewById(R.id.tvDeliveryAddress);
             tvAssignedShipper = itemView.findViewById(R.id.tvAssignedShipper);
-            tvPaymentInfo = itemView.findViewById(R.id.tvPaymentInfo);
-            tvCancelReason = itemView.findViewById(R.id.tvCancelReason);
             tvOrderTotal = itemView.findViewById(R.id.tvOrderTotal);
             btnOrderDetail = itemView.findViewById(R.id.btnOrderDetail);
             btnAssignShipper = itemView.findViewById(R.id.btnAssignShipper);
-            btnCancelOrder = itemView.findViewById(R.id.btnCancelOrder);
             btnAdvanceStatus = itemView.findViewById(R.id.btnAdvanceStatus);
-        }
+            btnCancelOrder = itemView.findViewById(R.id.btnCancelOrder);        }
     }
 }
