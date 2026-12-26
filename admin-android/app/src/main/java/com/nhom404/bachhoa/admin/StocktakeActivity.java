@@ -60,6 +60,7 @@ public class StocktakeActivity extends AppCompatActivity {
         findViewById(R.id.stocktakeAdd).setOnClickListener(v -> openForm(null));
         state = new ContentStateView(findViewById(R.id.stateContainer));
         list = findViewById(R.id.stocktakeList); list.setLayoutManager(new LinearLayoutManager(this));
+        HeaderScrollBehavior.attach(list, findViewById(R.id.stocktakeHeader));
         adapter = new StocktakeAdapter(); list.setAdapter(adapter); load();
         EditText search = findViewById(R.id.stocktakeSearch);
         search.addTextChangedListener(new TextWatcher() {
@@ -71,6 +72,7 @@ public class StocktakeActivity extends AppCompatActivity {
             openForm(savedInstanceState);
         }
     }
+
     @Override protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
         if (activeForm == null && pendingFormRestore != null) { outState.putAll(pendingFormRestore); return; }

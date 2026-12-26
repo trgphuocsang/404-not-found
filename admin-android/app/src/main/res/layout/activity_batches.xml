@@ -4,6 +4,8 @@
     android:layout_width="match_parent" android:layout_height="match_parent" android:fitsSystemWindows="true"
     android:orientation="vertical" android:paddingStart="20dp" android:paddingEnd="20dp"
     android:paddingTop="8dp" android:background="?attr/colorSurface">
+    <LinearLayout android:id="@+id/batchesHeader" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginStart="20dp" android:layout_marginEnd="20dp" android:layout_marginTop="8dp" android:orientation="vertical">
     <com.google.android.material.button.MaterialButton android:id="@+id/batchesBack"
         style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="44dp"
         android:layout_height="44dp" android:contentDescription="@string/back" android:insetTop="0dp"
@@ -16,11 +18,13 @@
     <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="6dp" android:text="Theo dõi số lượng còn và hạn sử dụng từng lô."
         android:textColor="?attr/colorOnSurfaceVariant" android:textSize="15sp" />
+    </LinearLayout>
     <com.google.android.material.button.MaterialButton android:id="@+id/batchesAdd"
         android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginStart="20dp" android:layout_marginEnd="20dp"
         android:layout_marginTop="16dp" android:text="Tạo phiếu nhập lô" />
     <EditText android:id="@+id/batchesSearch" android:layout_width="match_parent"
-        android:layout_height="48dp" android:layout_marginTop="8dp"
+        android:layout_height="48dp" android:layout_marginStart="20dp" android:layout_marginEnd="20dp" android:layout_marginTop="8dp"
         android:background="@drawable/bg_product_search" android:drawableStart="@android:drawable/ic_menu_search"
         android:drawablePadding="10dp" android:hint="Tìm mã lô, sản phẩm hoặc nhà cung cấp"
         android:inputType="text" android:paddingHorizontal="14dp" android:singleLine="true" />
@@ -28,5 +32,6 @@
     <androidx.recyclerview.widget.RecyclerView android:id="@+id/batchesList"
         android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
         android:layout_marginTop="8dp" android:clipToPadding="false"
+        android:paddingStart="0dp" android:paddingEnd="0dp"
         android:paddingTop="8dp" android:paddingBottom="16dp" />
 </LinearLayout>

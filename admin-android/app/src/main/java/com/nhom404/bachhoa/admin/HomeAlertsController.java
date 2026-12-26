@@ -1,6 +1,8 @@
 package com.nhom404.bachhoa.admin;
 
 import android.view.View;
+import android.view.Gravity;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -132,7 +134,6 @@ final class HomeAlertsController {
                     return;
                 }
                 JsonArray rows = body.getAsJsonArray("danhSach");
-                List<String> labels = new ArrayList<>();
                 List<JsonObject> items = new ArrayList<>();
                 for (JsonElement row : rows) {
                     if (!row.isJsonObject()) continue;
@@ -141,13 +142,6 @@ final class HomeAlertsController {
                     if (expiry) {
                         String date = field(item, "han_su_dung");
                         if (date.length() >= 10) date = date.substring(0, 10);
-                        labels.add(activity.getString(R.string.home_alert_expiry_row,
-                                field(item, "ma_lo"), field(item, "ten_san_pham"),
-                                date, field(item, "so_luong_con")));
-                    } else {
-                        labels.add(activity.getString(R.string.home_alert_low_row,
-                                field(item, "ma_san_pham"), field(item, "ten_san_pham"),
-                                field(item, "tong_ton_kha_dung"), field(item, "ton_toi_thieu")));
                     }
                 }
                 detailCall = null;
@@ -155,10 +149,47 @@ final class HomeAlertsController {
                 MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(activity)
                         .setTitle(title)
                         .setNegativeButton(R.string.home_alert_close, null);
-                if (labels.isEmpty()) builder.setMessage(R.string.home_alert_empty);
-                else builder.setItems(labels.toArray(new String[0]), (d, which) -> {
-                    if (expiry && which < items.size()) confirmExpiredLotCancellation(items.get(which));
-                });
+                if (items.isEmpty()) builder.setMessage(R.string.home_alert_empty);
+                else {
+                    LinearLayout cards = new LinearLayout(activity);
+                    cards.setOrientation(LinearLayout.VERTICAL);
+                    int gap = Math.round(8 * activity.getResources().getDisplayMetrics().density);
+                    for (int i = 0; i < items.size(); i++) {
+                        JsonObject item = items.get(i);
+                        String heading = expiry ? field(item, "ten_san_pham") : field(item, "ten_san_pham");
+                        String code = expiry ? field(item, "ma_lo") : field(item, "ma_san_pham");
+                        String summary;
+                        if (expiry) {
+                            String date = field(item, "han_su_dung");
+                            int separator = date.indexOf('T');
+                            if (separator < 0) separator = date.indexOf(' ');
+                            if (separator > 0) date = date.substring(0, separator);
+                            summary = "Hạn dùng: " + date + "\nSố lượng còn: " + field(item, "so_luong_con");
+                        } else {
+                            summary = "Tồn khả dụng: " + field(item, "tong_ton_kha_dung")
+                                    + "\nMức tồn tối thiểu: " + field(item, "ton_toi_thieu");
+                        }
+                        LinearLayout card = new LinearLayout(activity);
+                        card.setOrientation(LinearLayout.VERTICAL);
+                        card.setPadding(gap + gap / 2, gap, gap + gap / 2, gap);
+                        card.setBackgroundColor(android.graphics.Color.rgb(246, 243, 249));
+                        TextView titleView = new TextView(activity);
+                        titleView.setText(heading); titleView.setTextSize(16);
+                        titleView.setTypeface(null, android.graphics.Typeface.BOLD);
+                        TextView codeView = new TextView(activity);
+                        codeView.setText("Mã: " + code); codeView.setTextSize(13);
+                        TextView summaryView = new TextView(activity);
+                        summaryView.setText(summary); summaryView.setTextSize(14);
+                        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(-1, -2);
+                        card.addView(titleView, titleLp); card.addView(codeView); card.addView(summaryView);
+                        LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(-1, -2);
+                        cardLp.bottomMargin = gap; cards.addView(card, cardLp);
+                        if (expiry) card.setOnClickListener(v -> confirmExpiredLotCancellation(item));
+                    }
+                    android.widget.ScrollView scroll = new android.widget.ScrollView(activity);
+                    scroll.addView(cards);
+                    builder.setView(scroll);
+                }
                 dialog = builder.show();
                 refresh();
             }

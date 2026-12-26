@@ -10,6 +10,14 @@
     android:paddingEnd="20dp"
     android:paddingTop="8dp">
 
+    <LinearLayout
+        android:id="@+id/catalogHeader"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="20dp"
+        android:layout_marginEnd="20dp"
+        android:layout_marginTop="8dp"
+        android:orientation="vertical">
     <com.google.android.material.button.MaterialButton
         android:id="@+id/catalogBack"
         style="@style/Widget.Material3.Button.OutlinedButton"
@@ -37,17 +45,20 @@
         android:lineSpacingExtra="3dp"
         android:textColor="?attr/colorOnSurfaceVariant"
         android:textSize="15sp" />
+    </LinearLayout>
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/catalogAdd"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginStart="20dp"
+        android:layout_marginEnd="20dp"
         android:minHeight="48dp"
         android:layout_marginTop="16dp"
         android:text="@string/catalog_add" />
 
     <EditText android:id="@+id/catalogSearch" android:layout_width="match_parent"
-        android:layout_height="48dp" android:layout_marginTop="8dp"
+        android:layout_height="48dp" android:layout_marginStart="20dp" android:layout_marginEnd="20dp" android:layout_marginTop="8dp"
         android:background="@drawable/bg_product_search" android:drawableStart="@android:drawable/ic_menu_search"
         android:drawablePadding="10dp" android:hint="Tìm theo tên, mã hoặc thông tin liên hệ"
         android:inputType="text" android:paddingHorizontal="14dp" android:singleLine="true" />
@@ -61,6 +72,8 @@
         android:layout_weight="1"
         android:layout_marginTop="8dp"
         android:clipToPadding="false"
+        android:paddingStart="0dp"
+        android:paddingEnd="0dp"
         android:paddingTop="8dp"
         android:paddingBottom="16dp" />
 </LinearLayout>

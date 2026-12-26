@@ -21,8 +21,9 @@
             android:inputType="textCapSentences" />
         <Spinner android:id="@+id/productCategory" android:layout_width="match_parent"
             android:layout_height="52dp" android:layout_marginTop="8dp" />
-        <EditText android:id="@+id/productUnit" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:hint="@string/product_unit_required" />
+        <AutoCompleteTextView android:id="@+id/productUnit" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:hint="@string/product_unit_required"
+            android:inputType="textCapWords" android:completionThreshold="1" />
         <EditText android:id="@+id/productPrice" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:hint="@string/product_price_required"
             android:inputType="numberDecimal" />
