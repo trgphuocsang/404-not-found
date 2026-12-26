@@ -18,7 +18,12 @@ public class ProfileActivity extends NavigationActivity {
         setPageContent(R.layout.activity_profile);
         findViewById(R.id.profileBack).setOnClickListener(view -> finish());
         TextView role = findViewById(R.id.profileRole);
-        role.setText(new SessionManager(this).getRole());
+        SessionManager session = new SessionManager(this);
+        String displayName = session.getDisplayName();
+        String roleName = roleName(session.getRole());
+        role.setText(displayName == null || displayName.trim().isEmpty()
+                ? roleName
+                : getString(R.string.account_name_and_role, displayName.trim(), roleName));
 
         RadioGroup themeOptions = findViewById(R.id.profileThemeOptions);
         int mode = getSharedPreferences("app_settings", MODE_PRIVATE)
@@ -46,5 +51,12 @@ public class ProfileActivity extends NavigationActivity {
                     startActivity(intent);
                     finish();
                 }).show());
+    }
+
+    private String roleName(String role) {
+        if ("CHU_CUA_HANG".equals(role)) return getString(R.string.home_owner);
+        if ("NHAN_VIEN_BAN_HANG".equals(role)) return getString(R.string.home_sales_staff);
+        if ("NHAN_VIEN_GIAO_HANG".equals(role)) return getString(R.string.home_delivery_staff);
+        return getString(R.string.profile_unknown_role);
     }
 }

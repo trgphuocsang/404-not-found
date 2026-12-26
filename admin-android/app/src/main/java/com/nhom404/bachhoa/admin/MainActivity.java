@@ -132,8 +132,9 @@ public class MainActivity extends NavigationActivity {
                     return;
                 }
 
-                sessionManager.saveSession(requestToken, role);
-                setupRoleMenu(role);
+                String displayName = readString(body, "ho_ten");
+                sessionManager.saveSession(requestToken, role, displayName);
+                setupRoleMenu(role, displayName);
                 sessionValidated = true;
                 tvSessionStatus.setVisibility(View.GONE);
                 menuContainer.setVisibility(View.VISIBLE);
@@ -178,7 +179,7 @@ public class MainActivity extends NavigationActivity {
                 || "NHAN_VIEN_GIAO_HANG".equals(role);
     }
 
-    private void setupRoleMenu(String role) {
+    private void setupRoleMenu(String role, String displayName) {
         menuContainer.removeAllViews();
         shortcutRow = null;
         shortcutCount = 0;
@@ -211,7 +212,13 @@ public class MainActivity extends NavigationActivity {
         }
 
         TextView tvRole = findViewById(R.id.tvRole);
-        tvRole.setText(getString(R.string.home_role, getString(roleLabel)));
+        String name = displayName == null || displayName.trim().isEmpty()
+                ? null : displayName.trim();
+        String roleDescription = getString(roleLabel);
+        String accountLabel = name == null
+                ? roleDescription
+                : getString(R.string.account_name_and_role, name, roleDescription);
+        tvRole.setText(getString(R.string.home_role, accountLabel));
         if (homeAlerts != null) {
             homeAlerts.setRole(role);
             homeAlerts.refresh();

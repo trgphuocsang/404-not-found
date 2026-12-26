@@ -6,6 +6,7 @@ public class SessionManager {
     private static final String PREF_NAME = "nhom404_session";
     private static final String KEY_ACCESS_TOKEN = "access_token";
     private static final String KEY_ROLE = "role";
+    private static final String KEY_DISPLAY_NAME = "display_name";
     private final SharedPreferences preferences;
 
     public SessionManager(Context context){
@@ -17,6 +18,10 @@ public class SessionManager {
     }
 
     public void saveSession(String accessToken, String role) {
+        saveSession(accessToken, role, null);
+    }
+
+    public void saveSession(String accessToken, String role, String displayName) {
         if (accessToken == null || accessToken.trim().isEmpty()) {
             throw new IllegalArgumentException("Access token is required");
         }
@@ -28,6 +33,7 @@ public class SessionManager {
         preferences.edit()
                 .putString(KEY_ACCESS_TOKEN, accessToken)
                 .putString(KEY_ROLE, role)
+                .putString(KEY_DISPLAY_NAME, displayName)
                 .apply();
     }
     public String getAccessToken() {
@@ -35,6 +41,9 @@ public class SessionManager {
     }
     public String getRole() {
         return preferences.getString(KEY_ROLE, null);
+    }
+    public String getDisplayName() {
+        return preferences.getString(KEY_DISPLAY_NAME, null);
     }
     public boolean hasSession() {
         String token = getAccessToken();
@@ -50,6 +59,7 @@ public class SessionManager {
         preferences.edit()
                 .remove(KEY_ACCESS_TOKEN)
                 .remove(KEY_ROLE)
+                .remove(KEY_DISPLAY_NAME)
                 .apply();
     }
 }

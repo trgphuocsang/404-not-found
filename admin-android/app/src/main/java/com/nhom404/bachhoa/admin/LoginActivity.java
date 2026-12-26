@@ -232,7 +232,8 @@ public class LoginActivity extends AppCompatActivity {
                 SessionManager sessionManager =
                         new SessionManager(LoginActivity.this);
 
-                sessionManager.saveSession(body.getToken(), role);
+                sessionManager.saveSession(
+                        body.getToken(), role, body.getNguoiDung().getHoTen());
 
                 openMain();
             }
