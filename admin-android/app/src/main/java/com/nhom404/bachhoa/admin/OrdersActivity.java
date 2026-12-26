@@ -11,6 +11,12 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import android.content.res.ColorStateList;
+import android.graphics.drawable.ColorDrawable;
+import android.view.Gravity;
+import android.view.ViewGroup;
+import android.widget.ListView;
+
 import androidx.activity.EdgeToEdge;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
@@ -463,8 +469,9 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
             summaryBuilder.append("\nThanh toán: ").append(paymentSummary);
         }
         summaryBuilder.append("\nShipper: ").append(shipper);
-        if (ghiChu != null && !ghiChu.trim().isEmpty()) {
-            summaryBuilder.append("\nGhi chú: ").append(ghiChu.trim());
+        String cleanNote = formatCleanNote(ghiChu);
+        if (!cleanNote.isEmpty()) {
+            summaryBuilder.append("\nGhi chú: ").append(cleanNote);
         }
         if (DeliveryOrder.STATUS_CANCELLED.equals(status)
                 && cancelReason != null
@@ -473,11 +480,17 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
         }
         tvSummary.setText(summaryBuilder.toString());
 
-        new AlertDialog.Builder(this)
+        int pad = Math.round(6 * getResources().getDisplayMetrics().density);
+        dialogView.setPadding(pad, pad, pad, 0);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Chi tiết đơn #" + code)
                 .setView(dialogView)
                 .setPositiveButton("Đóng", null)
-                .show();
+                .create();
+
+        dialog.setOnShowListener(d -> styleDialogWindowAndButtons(dialog, "#5B4B8C", null));
+        dialog.show();
     }
 
     @Override
@@ -591,19 +604,31 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
         }
 
         final int[] selectedIndex = {checkedIndex};
-        String dialogSubtitle = "CHO_XAC_NHAN".equals(order.getStatus())
+        String dialogTitle = "CHO_XAC_NHAN".equals(order.getStatus())
                 ? "Gán giao & xác nhận đơn #" + order.getOrderCode()
                 : "Gán nhân viên giao • #" + order.getOrderCode();
 
-        new AlertDialog.Builder(this)
-                .setTitle(dialogSubtitle)
-                .setSingleChoiceItems(labels, checkedIndex, (dialog, which) -> selectedIndex[0] = which)
-                .setPositiveButton("Xác nhận gán", (dialog, which) -> {
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(dialogTitle)
+                .setSingleChoiceItems(labels, checkedIndex, (d, which) -> selectedIndex[0] = which)
+                .setPositiveButton("Xác nhận gán", (d, which) -> {
                     ShipperOption chosen = options.get(selectedIndex[0]);
                     patchAssignShipper(orderId, order, chosen, targetStatus, position);
                 })
                 .setNegativeButton("Hủy", null)
-                .show();
+                .create();
+
+        dialog.setOnShowListener(d -> {
+            styleDialogWindowAndButtons(dialog, "#5B4B8C", "#6B7280");
+            ListView listView = dialog.getListView();
+            if (listView != null) {
+                int vPad = Math.round(8 * getResources().getDisplayMetrics().density);
+                listView.setPadding(0, vPad, 0, vPad);
+                listView.setDivider(new ColorDrawable(Color.parseColor("#ECE7F3")));
+                listView.setDividerHeight(1);
+            }
+        });
+        dialog.show();
     }
 
     private String resolveStatusForAssign(String currentStatus) {
@@ -685,18 +710,43 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
             return;
         }
 
-        int pad = Math.round(20 * getResources().getDisplayMetrics().density);
+        float density = getResources().getDisplayMetrics().density;
+        int padH = Math.round(20 * density);
+        int padV = Math.round(10 * density);
+        int innerPad = Math.round(12 * density);
+
         LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.VERTICAL);
-        container.setPadding(pad, pad / 2, pad, 0);
+        container.setPadding(padH, padV, padH, padV);
+
+        TextView tvHintLabel = new TextView(this);
+        tvHintLabel.setText("Lý do hủy đơn (bắt buộc)");
+        tvHintLabel.setTextColor(Color.parseColor("#3B334A"));
+        tvHintLabel.setTextSize(13f);
+        LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        labelParams.bottomMargin = Math.round(6 * density);
+        container.addView(tvHintLabel, labelParams);
 
         EditText edtReason = new EditText(this);
         edtReason.setHint(isShipper
                 ? "VD: Khách không nghe máy, từ chối nhận..."
                 : "Nhập lý do hủy đơn...");
-        edtReason.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        edtReason.setTextColor(Color.parseColor("#1E1A26"));
+        edtReason.setHintTextColor(Color.parseColor("#8A8299"));
+        edtReason.setTextSize(14f);
+        edtReason.setGravity(Gravity.TOP | Gravity.START);
+        edtReason.setInputType(
+                InputType.TYPE_CLASS_TEXT
+                        | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                        | InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        );
         edtReason.setMinLines(2);
         edtReason.setMaxLines(4);
+        edtReason.setPadding(innerPad, innerPad, innerPad, innerPad);
+        edtReason.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#5B4B8C")));
         container.addView(edtReason);
 
         String title = isShipper
@@ -705,17 +755,16 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
 
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(title)
-                .setMessage("Khách: " + order.getCustomerName() + "\nĐơn sẽ chuyển sang ĐÃ HỦY và hoàn tồn kho về lô.")
+                .setMessage("Khách: " + order.getCustomerName() + "\nĐơn sẽ hủy và hoàn tồn kho về lô.")
                 .setView(container)
                 .setNegativeButton("Đóng", null)
                 .setPositiveButton("Xác nhận hủy", null)
                 .create();
 
         dialog.setOnShowListener(d -> {
+            styleDialogWindowAndButtons(dialog, "#B3261E", "#6B7280");
             Button btnPos = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-            Button btnNeg = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
             if (btnPos != null) {
-                btnPos.setTextColor(Color.parseColor("#B3261E"));
                 btnPos.setOnClickListener(v -> {
                     String reason = edtReason.getText() == null ? "" : edtReason.getText().toString().trim();
                     if (reason.isEmpty()) {
@@ -726,9 +775,6 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
                     dialog.dismiss();
                     patchCancelOrder(orderId, order, reason);
                 });
-            }
-            if (btnNeg != null) {
-                btnNeg.setTextColor(Color.parseColor("#6B7280"));
             }
         });
         dialog.show();
@@ -934,12 +980,78 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
         }
         return fallback;
     }
-    private String formatPaymentSummary(String method, String status) {
+    private static String formatPaymentSummary(String method, String status) {
         String m = method == null ? "" : method.trim();
         String s = status == null ? "" : status.trim();
-        if (m.isEmpty() && s.isEmpty()) return "";
-        if (m.isEmpty()) return s;
-        if (s.isEmpty()) return m;
-        return m + " • " + s;
+
+        String methodLabel;
+        switch (m) {
+            case "CHUYEN_KHOAN":
+            case "BANK_QR":
+                methodLabel = "Chuyển khoản";
+                break;
+            case "TIEN_MAT":
+            case "COD":
+                methodLabel = "Tiền mặt";
+                break;
+            default:
+                methodLabel = m;
+        }
+
+        String statusLabel;
+        switch (s) {
+            case "CHUA_THANH_TOAN":
+                statusLabel = "Chưa thanh toán";
+                break;
+            case "DA_THANH_TOAN":
+                statusLabel = "Đã thanh toán";
+                break;
+            case "CHO_DOI_SOAT":
+                statusLabel = "Chờ đối soát";
+                break;
+            default:
+                statusLabel = s;
+        }
+
+        if (!methodLabel.isEmpty() && !statusLabel.isEmpty()) {
+            return methodLabel + " • " + statusLabel;
+        }
+        return !methodLabel.isEmpty() ? methodLabel : statusLabel;
+    }
+    private static String formatCleanNote(String rawNote) {
+        if (rawNote == null) {
+            return "";
+        }
+        return rawNote
+                .replaceAll("\\[[^\\]]*=[^\\]]*\\]|\\[\\s*\\]", " ")
+                .replaceAll("(?i)\\bpaymentMethod=[^\\s·\\]]+", " ")
+                .replaceAll("(\\s*·\\s*){2,}", " · ")
+                .replaceAll("(^\\s*[·,\\s]+|[·,\\s]+$)", "")
+                .replaceAll("\\s{2,}", " ")
+                .trim();
+    }
+    private void styleDialogWindowAndButtons(AlertDialog dialog,
+                                             String positiveHex,
+                                             String negativeHex) {
+        if (dialog.getWindow() != null) {
+            int width = (int) (getResources().getDisplayMetrics().widthPixels * 0.90f);
+            dialog.getWindow().setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+
+        Button btnPos = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        Button btnNeg = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+
+        if (btnPos != null) {
+            btnPos.setAllCaps(false);
+            if (positiveHex != null) {
+                btnPos.setTextColor(Color.parseColor(positiveHex));
+            }
+        }
+        if (btnNeg != null) {
+            btnNeg.setAllCaps(false);
+            if (negativeHex != null) {
+                btnNeg.setTextColor(Color.parseColor(negativeHex));
+            }
+        }
     }
 }
