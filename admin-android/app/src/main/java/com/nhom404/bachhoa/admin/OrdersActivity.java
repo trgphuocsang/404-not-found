@@ -2,9 +2,11 @@ package com.nhom404.bachhoa.admin;
 
 import android.graphics.Color;
 import android.os.Bundle;
+import android.text.InputType;
 import android.util.Log;
 import android.view.View;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -19,6 +21,8 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.chip.Chip;
+import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -27,6 +31,7 @@ import com.nhom404.bachhoa.admin.model.OrderDetailResponse;
 import com.nhom404.bachhoa.admin.model.OrderStatusRequest;
 import com.nhom404.bachhoa.admin.network.ApiClient;
 import com.nhom404.bachhoa.admin.network.ApiService;
+import com.nhom404.bachhoa.admin.session.SessionManager;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -56,11 +61,7 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
 
     private final List<DeliveryOrder> orderItems = new ArrayList<>();
     private final Map<String, Integer> orderIdByCode = new HashMap<>();
-    private final ShipperOption[] seedShippers = {
-            new ShipperOption(6, "ND006 - Võ Minh Quân"),
-            new ShipperOption(7, "ND007 - Đặng Quốc Khánh"),
-            new ShipperOption(8, "ND008 - Huỳnh Tấn Phát")
-    };
+    private final List<ShipperOption> activeShippers = new ArrayList<>();
 
     private LinearLayout layoutLoading;
     private LinearLayout layoutErrorOrEmpty;
@@ -68,6 +69,8 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
     private RecyclerView rvOrders;
     private OrdersAdapter ordersAdapter;
     private ApiService apiService;
+    private boolean isShipper;
+    private String activeStatusFilter = "ALL";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -85,11 +88,18 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
         );
 
         apiService = ApiClient.getApiService(this);
+        String role = new SessionManager(this).getRole();
+        isShipper = "NHAN_VIEN_GIAO_HANG".equals(role);
 
         layoutLoading = findViewById(R.id.layoutLoading);
         layoutErrorOrEmpty = findViewById(R.id.layoutErrorOrEmpty);
         tvOrdersStatusMessage = findViewById(R.id.tvOrdersStatusMessage);
         rvOrders = findViewById(R.id.rvOrders);
+
+        TextView tvOrdersTitle = findViewById(R.id.tvOrdersTitle);
+        if (isShipper && tvOrdersTitle != null) {
+            tvOrdersTitle.setText("ĐƠN GIAO CỦA TÔI");
+        }
 
         Button btnBack = findViewById(R.id.btnBackOrders);
         Button btnRefresh = findViewById(R.id.btnRefreshOrders);
@@ -97,15 +107,65 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
 
         rvOrders.setLayoutManager(new LinearLayoutManager(this));
         ordersAdapter = new OrdersAdapter(this);
+        ordersAdapter.setShipperMode(isShipper);
         rvOrders.setAdapter(ordersAdapter);
+
+        setupFilterChips();
 
         if (btnBack != null) {
             btnBack.setOnClickListener(v -> finish());
         }
-        btnRefresh.setOnClickListener(v -> loadOrders());
-        btnRetry.setOnClickListener(v -> loadOrders());
+        btnRefresh.setOnClickListener(v -> {
+            if (!isShipper) {
+                loadActiveShippers(null);
+            }
+            loadOrders();
+        });
+        btnRetry.setOnClickListener(v -> {
+            if (!isShipper) {
+                loadActiveShippers(null);
+            }
+            loadOrders();
+        });
 
+        if (!isShipper) {
+            loadActiveShippers(null);
+        }
         loadOrders();
+    }
+
+    private void setupFilterChips() {
+        ChipGroup chipGroup = findViewById(R.id.chipGroupOrderStatus);
+        Chip chipPending = findViewById(R.id.chipFilterPending);
+        if (isShipper && chipPending != null) {
+            chipPending.setVisibility(View.GONE);
+        }
+        if (chipGroup == null) {
+            return;
+        }
+        chipGroup.setOnCheckedStateChangeListener((group, checkedIds) -> {
+            if (checkedIds.isEmpty()) {
+                activeStatusFilter = "ALL";
+            } else {
+                int id = checkedIds.get(0);
+                if (id == R.id.chipFilterPending) {
+                    activeStatusFilter = DeliveryOrder.STATUS_PENDING;
+                } else if (id == R.id.chipFilterConfirmed) {
+                    activeStatusFilter = DeliveryOrder.STATUS_CONFIRMED;
+                } else if (id == R.id.chipFilterDelivering) {
+                    activeStatusFilter = DeliveryOrder.STATUS_DELIVERING;
+                } else if (id == R.id.chipFilterCompleted) {
+                    activeStatusFilter = "HOAN_THANH";
+                } else if (id == R.id.chipFilterCancelled) {
+                    activeStatusFilter = DeliveryOrder.STATUS_CANCELLED;
+                } else {
+                    activeStatusFilter = "ALL";
+                }
+            }
+            if (layoutLoading.getVisibility() != View.VISIBLE) {
+                applyFilter();
+            }
+        });
     }
 
     private void showLoadingState() {
@@ -114,17 +174,43 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
         rvOrders.setVisibility(View.GONE);
     }
 
-    private void showSuccessState() {
+    private void applyFilter() {
         layoutLoading.setVisibility(View.GONE);
         if (orderItems.isEmpty()) {
             layoutErrorOrEmpty.setVisibility(View.VISIBLE);
             tvOrdersStatusMessage.setText("Hiện chưa có đơn giao hàng nào");
             rvOrders.setVisibility(View.GONE);
+            ordersAdapter.setOrders(new ArrayList<>());
+            return;
+        }
+
+        List<DeliveryOrder> filtered = new ArrayList<>();
+        for (DeliveryOrder item : orderItems) {
+            if (matchesStatusFilter(item.getStatus())) {
+                filtered.add(item);
+            }
+        }
+
+        if (filtered.isEmpty()) {
+            layoutErrorOrEmpty.setVisibility(View.VISIBLE);
+            tvOrdersStatusMessage.setText("Không có đơn nào ở trạng thái đã chọn");
+            rvOrders.setVisibility(View.GONE);
         } else {
             layoutErrorOrEmpty.setVisibility(View.GONE);
             rvOrders.setVisibility(View.VISIBLE);
-            ordersAdapter.setOrders(orderItems);
         }
+        ordersAdapter.setOrders(filtered);
+    }
+
+    private boolean matchesStatusFilter(String status) {
+        if ("ALL".equals(activeStatusFilter)) {
+            return true;
+        }
+        String normalized = status == null ? "" : status.trim();
+        if ("HOAN_THANH".equals(activeStatusFilter)) {
+            return "HOAN_THANH".equals(normalized) || DeliveryOrder.STATUS_DELIVERED.equals(normalized);
+        }
+        return activeStatusFilter.equals(normalized);
     }
 
     private void showErrorState(String message) {
@@ -157,7 +243,7 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
                         orderItems.add(order);
                     }
                 }
-                showSuccessState();
+                applyFilter();
             }
 
             @Override
@@ -200,8 +286,26 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
         long total = getLong(obj, 0L, "tong_thanh_toan", "tong_tien_hang", "tongTien");
         String status = getString(obj, DeliveryOrder.STATUS_PENDING, "trang_thai", "trangThai");
         String shipper = getString(obj, "", "ten_nhan_vien_giao", "nhanVienGiao", "shipperName");
+        String paymentMethod = getString(obj, "", "phuong_thuc_thanh_toan", "phuongThucThanhToan");
+        String paymentStatus = getString(obj, "", "trang_thai_thanh_toan", "trangThaiThanhToan");
+        String expectedDate = formatDateOnly(getString(obj, "", "ngay_giao_du_kien", "ngayGiaoDuKien"));
+        String cancelReason = getString(obj, "", "ly_do_huy", "lyDoHuy");
 
-        return new DeliveryOrder(code, customerName, phone, address, summary, total, status, shipper);
+        return new DeliveryOrder(
+                code,
+                customerName,
+                phone,
+                address,
+                summary,
+                total,
+                status,
+                shipper,
+                paymentMethod,
+                paymentStatus,
+                khungGio,
+                expectedDate,
+                cancelReason
+        );
     }
 
     private Integer resolveOrderId(DeliveryOrder order) {
@@ -293,6 +397,21 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
         String ghiChu = donHang != null
                 ? getString(donHang, fallbackOrder.getItemsSummary(), "ghi_chu", "ghiChu")
                 : fallbackOrder.getItemsSummary();
+        String paymentMethod = donHang != null
+                ? getString(donHang, fallbackOrder.getPaymentMethod(), "phuong_thuc_thanh_toan", "phuongThucThanhToan")
+                : fallbackOrder.getPaymentMethod();
+        String paymentStatus = donHang != null
+                ? getString(donHang, fallbackOrder.getPaymentStatus(), "trang_thai_thanh_toan", "trangThaiThanhToan")
+                : fallbackOrder.getPaymentStatus();
+        String deliverySlot = donHang != null
+                ? getString(donHang, fallbackOrder.getDeliverySlot(), "khung_gio_giao", "khungGioGiao")
+                : fallbackOrder.getDeliverySlot();
+        String expectedDate = donHang != null
+                ? formatDateOnly(getString(donHang, fallbackOrder.getExpectedDeliveryDate(), "ngay_giao_du_kien", "ngayGiaoDuKien"))
+                : fallbackOrder.getExpectedDeliveryDate();
+        String cancelReason = donHang != null
+                ? getString(donHang, fallbackOrder.getCancelReason(), "ly_do_huy", "lyDoHuy")
+                : fallbackOrder.getCancelReason();
 
         View dialogView = getLayoutInflater().inflate(R.layout.dialog_order_detail, null);
         TextView tvStatus = dialogView.findViewById(R.id.tvDetailStatusBadge);
@@ -302,11 +421,25 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
 
         tvStatus.setText("Trạng thái: " + OrdersAdapter.formatOrderStatus(status));
 
-        String customerBlock = "Mã đơn: " + code
-                + "\nKhách: " + customerName
-                + "\nSĐT: " + (phone == null || phone.isEmpty() ? "-" : phone)
-                + "\nĐịa chỉ: " + (address == null || address.isEmpty() ? "-" : address);
-        tvCustomer.setText(customerBlock);
+        StringBuilder customerBuilder = new StringBuilder();
+        customerBuilder.append("Mã đơn: ").append(code)
+                .append("\nKhách: ").append(customerName)
+                .append("\nSĐT: ").append(phone == null || phone.isEmpty() ? "-" : phone)
+                .append("\nĐịa chỉ: ").append(address == null || address.isEmpty() ? "-" : address);
+        if ((expectedDate != null && !expectedDate.isEmpty())
+                || (deliverySlot != null && !deliverySlot.isEmpty())) {
+            customerBuilder.append("\nLịch giao: ");
+            if (expectedDate != null && !expectedDate.isEmpty()) {
+                customerBuilder.append(expectedDate);
+            }
+            if (deliverySlot != null && !deliverySlot.isEmpty()) {
+                if (expectedDate != null && !expectedDate.isEmpty()) {
+                    customerBuilder.append(" • ");
+                }
+                customerBuilder.append(deliverySlot);
+            }
+        }
+        tvCustomer.setText(customerBuilder.toString());
 
         StringBuilder itemsBuilder = new StringBuilder();
         if (detail != null && detail.chiTiet != null && !detail.chiTiet.isEmpty()) {
@@ -326,9 +459,22 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
         tvItems.setText(itemsBuilder.toString());
 
         String formattedMoney = String.format(Locale.getDefault(), "%,d đ", total).replace(',', '.');
-        String summaryBlock = "Tổng tiền: " + formattedMoney
-                + "\nShipper: " + shipper;
-        tvSummary.setText(summaryBlock);
+        String paymentSummary = OrdersAdapter.formatPaymentSummary(paymentMethod, paymentStatus);
+        StringBuilder summaryBuilder = new StringBuilder();
+        summaryBuilder.append("Tổng tiền: ").append(formattedMoney);
+        if (!paymentSummary.isEmpty()) {
+            summaryBuilder.append("\nThanh toán: ").append(paymentSummary);
+        }
+        summaryBuilder.append("\nShipper: ").append(shipper);
+        if (ghiChu != null && !ghiChu.trim().isEmpty()) {
+            summaryBuilder.append("\nGhi chú: ").append(ghiChu.trim());
+        }
+        if (DeliveryOrder.STATUS_CANCELLED.equals(status)
+                && cancelReason != null
+                && !cancelReason.trim().isEmpty()) {
+            summaryBuilder.append("\nLý do hủy: ").append(cancelReason.trim());
+        }
+        tvSummary.setText(summaryBuilder.toString());
 
         new AlertDialog.Builder(this)
                 .setTitle("Chi tiết đơn #" + code)
@@ -339,6 +485,9 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
 
     @Override
     public void onAssignShipper(DeliveryOrder order, int position) {
+        if (isShipper) {
+            return;
+        }
         Integer orderId = resolveOrderId(order);
         if (orderId == null) {
             Toast.makeText(this, "Không xác định được ID đơn để gán giao", Toast.LENGTH_SHORT).show();
@@ -347,15 +496,98 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
 
         String targetStatus = resolveStatusForAssign(order.getStatus());
         if (targetStatus == null) {
-            Toast.makeText(this, "Đơn đã kết thúc, không thể gán nhân viên giao", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Chỉ được gán hoặc đổi nhân viên giao khi đơn chưa giao", Toast.LENGTH_SHORT).show();
             return;
         }
 
-        final String[] labels = new String[seedShippers.length];
+        if (!activeShippers.isEmpty()) {
+            showAssignShipperDialog(orderId, order, targetStatus, position);
+            return;
+        }
+
+        Snackbar.make(rvOrders, "Đang tải danh sách nhân viên giao hàng...", Snackbar.LENGTH_SHORT).show();
+        loadActiveShippers(() -> {
+            if (!activeShippers.isEmpty()) {
+                showAssignShipperDialog(orderId, order, targetStatus, position);
+            }
+        });
+    }
+
+    private void loadActiveShippers(Runnable onSuccessAfterEmpty) {
+        apiService.getActiveShippers().enqueue(new Callback<List<JsonObject>>() {
+            @Override
+            public void onResponse(@NonNull Call<List<JsonObject>> call,
+                                   @NonNull Response<List<JsonObject>> response) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (!response.isSuccessful() || response.body() == null) {
+                    if (onSuccessAfterEmpty != null) {
+                        Snackbar.make(
+                                rvOrders,
+                                "Không tải được danh sách nhân viên giao (HTTP " + response.code() + ")",
+                                Snackbar.LENGTH_LONG
+                        ).show();
+                    }
+                    return;
+                }
+
+                List<ShipperOption> loaded = new ArrayList<>();
+                for (JsonObject obj : response.body()) {
+                    int id = getInt(obj, -1, "id");
+                    if (id <= 0) continue;
+                    String ma = getString(obj, "", "ma_nguoi_dung", "maNguoiDung");
+                    String hoTen = getString(obj, "", "ho_ten", "hoTen");
+                    String label = ma.isEmpty() ? hoTen : (ma + " - " + hoTen);
+                    if (label.trim().isEmpty()) {
+                        label = "Shipper #" + id;
+                    }
+                    loaded.add(new ShipperOption(id, label));
+                }
+
+                activeShippers.clear();
+                activeShippers.addAll(loaded);
+
+                if (onSuccessAfterEmpty != null) {
+                    if (activeShippers.isEmpty()) {
+                        Snackbar.make(
+                                rvOrders,
+                                "Hiện chưa có nhân viên giao hàng nào đang hoạt động",
+                                Snackbar.LENGTH_LONG
+                        ).show();
+                    } else {
+                        onSuccessAfterEmpty.run();
+                    }
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<List<JsonObject>> call, @NonNull Throwable t) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                Log.w(TAG, "Không tải được danh sách shipper", t);
+                if (onSuccessAfterEmpty != null) {
+                    Snackbar.make(
+                            rvOrders,
+                            "Lỗi mạng khi tải danh sách nhân viên giao",
+                            Snackbar.LENGTH_LONG
+                    ).show();
+                }
+            }
+        });
+    }
+
+    private void showAssignShipperDialog(int orderId,
+                                         DeliveryOrder order,
+                                         String targetStatus,
+                                         int position) {
+        final List<ShipperOption> options = new ArrayList<>(activeShippers);
+        final String[] labels = new String[options.size()];
         int checkedIndex = 0;
-        for (int i = 0; i < seedShippers.length; i++) {
-            labels[i] = seedShippers[i].label;
-            String current = order.getAssignedShipper();
+        String current = order.getAssignedShipper();
+        for (int i = 0; i < options.size(); i++) {
+            labels[i] = options.get(i).label;
             if (current != null && (current.equals(labels[i]) || labels[i].endsWith(" - " + current))) {
                 checkedIndex = i;
             }
@@ -370,7 +602,7 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
                 .setTitle(dialogSubtitle)
                 .setSingleChoiceItems(labels, checkedIndex, (dialog, which) -> selectedIndex[0] = which)
                 .setPositiveButton("Xác nhận gán", (dialog, which) -> {
-                    ShipperOption chosen = seedShippers[selectedIndex[0]];
+                    ShipperOption chosen = options.get(selectedIndex[0]);
                     patchAssignShipper(orderId, order, chosen, targetStatus, position);
                 })
                 .setNegativeButton("Hủy", null)
@@ -378,11 +610,9 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
     }
 
     private String resolveStatusForAssign(String currentStatus) {
-        if ("CHO_XAC_NHAN".equals(currentStatus)) {
-            return "DA_XAC_NHAN";
-        }
-        if ("DA_XAC_NHAN".equals(currentStatus) || "DANG_GIAO".equals(currentStatus)) {
-            return currentStatus;
+        if (DeliveryOrder.STATUS_PENDING.equals(currentStatus)
+                || DeliveryOrder.STATUS_CONFIRMED.equals(currentStatus)) {
+            return DeliveryOrder.STATUS_CONFIRMED;
         }
         return null;
     }
@@ -421,7 +651,7 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
                         : targetStatus;
                 order.setStatus(updatedStatus);
                 order.setAssignedShipper(chosen.label);
-                notifyOrderChanged(position);
+                applyFilter();
                 Snackbar.make(rvOrders, "Đã gán " + chosen.label + " cho đơn #" + order.getOrderCode(), Snackbar.LENGTH_SHORT).show();
             }
 
@@ -436,16 +666,114 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
         });
     }
 
-    private void notifyOrderChanged(int position) {
-        if (position >= 0 && position < orderItems.size()) {
-            ordersAdapter.notifyItemChanged(position);
-        } else {
-            ordersAdapter.notifyDataSetChanged();
+    @Override
+    public void onCancelOrder(DeliveryOrder order, int position) {
+        if (order == null) {
+            return;
         }
+        String status = order.getStatus() == null ? "" : order.getStatus().trim();
+        if (isShipper && DeliveryOrder.STATUS_PENDING.equals(status)) {
+            Toast.makeText(this, "Đơn chưa được cửa hàng xác nhận", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        Integer orderId = resolveOrderId(order);
+        if (orderId == null) {
+            Toast.makeText(this, "Không xác định được ID đơn để hủy", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        int pad = Math.round(20 * getResources().getDisplayMetrics().density);
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setPadding(pad, pad / 2, pad, 0);
+
+        EditText edtReason = new EditText(this);
+        edtReason.setHint(isShipper
+                ? "VD: Khách không nghe máy, từ chối nhận..."
+                : "Nhập lý do hủy đơn...");
+        edtReason.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        edtReason.setMinLines(2);
+        edtReason.setMaxLines(4);
+        container.addView(edtReason);
+
+        String title = isShipper
+                ? "Giao thất bại • #" + order.getOrderCode()
+                : "Hủy đơn hàng #" + order.getOrderCode();
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage("Khách: " + order.getCustomerName() + "\nĐơn sẽ chuyển sang ĐÃ HỦY và hoàn tồn kho về lô.")
+                .setView(container)
+                .setNegativeButton("Đóng", null)
+                .setPositiveButton("Xác nhận hủy", null)
+                .create();
+
+        dialog.setOnShowListener(d -> {
+            Button btnPos = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            Button btnNeg = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+            if (btnPos != null) {
+                btnPos.setTextColor(Color.parseColor("#B3261E"));
+                btnPos.setOnClickListener(v -> {
+                    String reason = edtReason.getText() == null ? "" : edtReason.getText().toString().trim();
+                    if (reason.isEmpty()) {
+                        edtReason.setError("Vui lòng nhập lý do");
+                        edtReason.requestFocus();
+                        return;
+                    }
+                    dialog.dismiss();
+                    patchCancelOrder(orderId, order, reason);
+                });
+            }
+            if (btnNeg != null) {
+                btnNeg.setTextColor(Color.parseColor("#6B7280"));
+            }
+        });
+        dialog.show();
+    }
+
+    private void patchCancelOrder(int orderId, DeliveryOrder order, String reason) {
+        OrderStatusRequest body = new OrderStatusRequest(DeliveryOrder.STATUS_CANCELLED, null, null, reason);
+        apiService.updateOrderStatus(orderId, body).enqueue(new Callback<JsonObject>() {
+            @Override
+            public void onResponse(@NonNull Call<JsonObject> call,
+                                   @NonNull Response<JsonObject> response) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (!response.isSuccessful()) {
+                    String errDetail = readErrorBody(response.errorBody());
+                    Log.e(TAG, "Hủy đơn HTTP " + response.code() + " (orderId=" + orderId + "): " + errDetail);
+                    String msg = "Hủy đơn thất bại (HTTP " + response.code() + ")";
+                    if (!errDetail.isEmpty()) {
+                        msg += ": " + errDetail;
+                    }
+                    Snackbar.make(rvOrders, msg, Snackbar.LENGTH_LONG).show();
+                    return;
+                }
+                order.setStatus(DeliveryOrder.STATUS_CANCELLED);
+                order.setCancelReason(reason);
+                applyFilter();
+                Snackbar.make(rvOrders, "Đã hủy đơn #" + order.getOrderCode(), Snackbar.LENGTH_SHORT).show();
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<JsonObject> call, @NonNull Throwable t) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                Log.e(TAG, "Lỗi mạng khi hủy đơn", t);
+                Snackbar.make(rvOrders, "Lỗi mạng khi hủy đơn hàng", Snackbar.LENGTH_SHORT).show();
+            }
+        });
     }
 
     @Override
     public void onAdvanceStatus(DeliveryOrder order, int position) {
+        if (isShipper && DeliveryOrder.STATUS_PENDING.equals(order.getStatus())) {
+            Toast.makeText(this, "Đơn chưa được cửa hàng xác nhận", Toast.LENGTH_SHORT).show();
+            return;
+        }
         String nextStatus = order.getNextWorkflowStatus();
         if (nextStatus == null) {
             Toast.makeText(this, "Đơn hàng đã ở trạng thái cuối", Toast.LENGTH_SHORT).show();
@@ -511,7 +839,10 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
                     return;
                 }
                 order.setStatus(nextStatus);
-                notifyOrderChanged(position);
+                if ("HOAN_THANH".equals(nextStatus)) {
+                    order.setPaymentStatus("DA_THANH_TOAN");
+                }
+                applyFilter();
                 Snackbar.make(rvOrders, "Đơn #" + order.getOrderCode() + " -> " + nextLabel, Snackbar.LENGTH_SHORT).show();
             }
 
@@ -547,6 +878,14 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
         } catch (Exception ignored) {
             return "";
         }
+    }
+
+    private static String formatDateOnly(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String trimmed = raw.trim();
+        return trimmed.length() >= 10 ? trimmed.substring(0, 10) : trimmed;
     }
 
     private static String getString(JsonObject obj, String fallback, String... keys) {

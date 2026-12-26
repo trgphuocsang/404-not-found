@@ -167,6 +167,28 @@ router.get("/", xacThuc, async (req, res, next) => {
     }
 });
 
+// ---------- DANH SÁCH NHÂN VIÊN GIAO HÀNG ĐANG HOẠT ĐỘNG: GET /don-hang/nhan-vien-giao ----------
+// Đặt trước route /:id để Express không hiểu nhầm "nhan-vien-giao" là ID đơn hàng.
+router.get(
+    "/nhan-vien-giao",
+    xacThuc,
+    phanQuyen("CHU_CUA_HANG", "NHAN_VIEN_BAN_HANG"),
+    async (req, res, next) => {
+        try {
+            const ketQua = await pool.query(
+                `SELECT id, ma_nguoi_dung, ho_ten, so_dien_thoai
+                 FROM nguoi_dung
+                 WHERE vai_tro = 'NHAN_VIEN_GIAO_HANG'
+                   AND trang_thai = 'HOAT_DONG'
+                 ORDER BY id ASC`
+            );
+            res.status(200).json(ketQua.rows);
+        } catch (err) {
+            next(err);
+        }
+    }
+);
+
 // ---------- CHI TIẾT ĐƠN HÀNG: GET /don-hang/:id ----------
 router.get("/:id", xacThuc, async (req, res, next) => {
     try {
@@ -297,8 +319,17 @@ router.patch("/:id/trang-thai", xacThuc, async (req, res, next) => {
             throw httpError(403, "Bạn không có quyền thực hiện thao tác này");
         }
 
+        const dangGanShipper =
+            nhanVienGiaoId !== null &&
+            nhanVienGiaoId !== undefined &&
+            ["CHU_CUA_HANG", "NHAN_VIEN_BAN_HANG"].includes(vaiTro);
+        const giuTrangThaiDeGanShipper =
+            dangGanShipper &&
+            don.trang_thai === "DA_XAC_NHAN" &&
+            trangThaiMoi === "DA_XAC_NHAN";
+
         const choPhep = CHUYEN_TRANG_THAI_HOP_LE[don.trang_thai] || [];
-        if (!choPhep.includes(trangThaiMoi)) {
+        if (!giuTrangThaiDeGanShipper && !choPhep.includes(trangThaiMoi)) {
             throw httpError(
                 400,
                 `Không thể chuyển trạng thái từ ${don.trang_thai} sang ${trangThaiMoi}`
@@ -310,6 +341,12 @@ router.patch("/:id/trang-thai", xacThuc, async (req, res, next) => {
         if (nhanVienGiaoId !== null && nhanVienGiaoId !== undefined) {
             if (!["CHU_CUA_HANG", "NHAN_VIEN_BAN_HANG"].includes(vaiTro)) {
                 throw httpError(403, "Chỉ chủ cửa hàng hoặc nhân viên bán mới được gán người giao");
+            }
+            if (!["CHO_XAC_NHAN", "DA_XAC_NHAN"].includes(don.trang_thai)) {
+                throw httpError(
+                    400,
+                    "Chỉ được gán hoặc đổi nhân viên giao khi đơn ở trạng thái CHO_XAC_NHAN hoặc DA_XAC_NHAN"
+                );
             }
             const parsedNvId = parsePositiveInt(nhanVienGiaoId);
             if (!parsedNvId) throw httpError(400, "nhanVienGiaoId không hợp lệ");

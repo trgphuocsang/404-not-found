@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/user.dart';
+import '../widgets/dispose_on_unmount.dart';
 import 'account_security_screen.dart';
 import 'payment_methods_screen.dart';
 
@@ -186,62 +187,65 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            8,
-            20,
-            MediaQuery.of(sheetContext).viewInsets.bottom + 20,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Địa chỉ giao hàng mặc định',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: controller,
-                minLines: 2,
-                maxLines: 4,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  hintText: 'Số nhà, đường, phường/xã, quận/huyện...',
-                  border: OutlineInputBorder(),
+      builder: (sheetContext) => DisposeOnUnmount(
+        notifiers: [controller],
+        child: SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              8,
+              20,
+              MediaQuery.of(sheetContext).viewInsets.bottom + 20,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Địa chỉ giao hàng mặc định',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: _accent),
-                onPressed: () async {
-                  try {
-                    final preferences = await SharedPreferences.getInstance();
-                    final address = controller.text.trim();
-                    final saved = await preferences.setString(
-                      _addressKey,
-                      address,
-                    );
-                    if (!saved) {
-                      throw StateError('Không thể lưu địa chỉ mặc định.');
+                const SizedBox(height: 12),
+                TextField(
+                  controller: controller,
+                  minLines: 2,
+                  maxLines: 4,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    hintText: 'Số nhà, đường, phường/xã, quận/huyện...',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: _accent),
+                  onPressed: () async {
+                    try {
+                      final preferences = await SharedPreferences.getInstance();
+                      final address = controller.text.trim();
+                      final saved = await preferences.setString(
+                        _addressKey,
+                        address,
+                      );
+                      if (!saved) {
+                        throw StateError('Không thể lưu địa chỉ mặc định.');
+                      }
+                      if (!mounted) return;
+                      setState(() => _defaultAddress = address);
+                      if (sheetContext.mounted) Navigator.pop(sheetContext);
+                      _showMessage('Đã lưu địa chỉ giao hàng mặc định.');
+                    } catch (error) {
+                      _showMessage('Không lưu được địa chỉ: $error');
                     }
-                    if (!mounted) return;
-                    setState(() => _defaultAddress = address);
-                    if (sheetContext.mounted) Navigator.pop(sheetContext);
-                    _showMessage('Đã lưu địa chỉ giao hàng mặc định.');
-                  } catch (error) {
-                    _showMessage('Không lưu được địa chỉ: $error');
-                  }
-                },
-                child: const Text('Lưu địa chỉ'),
-              ),
-            ],
+                  },
+                  child: const Text('Lưu địa chỉ'),
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ).whenComplete(controller.dispose);
+    );
   }
 
   Future<void> _managePaymentMethods() async {
