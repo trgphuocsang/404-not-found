@@ -82,33 +82,7 @@ class OrderService {
     }
 
     final cleanNote = ghiChu?.trim() ?? '';
-    body['ghiChu'] = [
-      '[PTTT=$paymentMethod]',
-      if (paymentMethod != 'COD' && maThamChieuThanhToan.trim().isNotEmpty)
-        '[REF=${maThamChieuThanhToan.trim()}]',
-      '[BH404_CARRIER=${donViVanChuyen.trim().toUpperCase()}]',
-      '[BH404_CARRIER_NAME=${donViVanChuyenTen.trim()}]',
-      '[BH404_ROUTE=${deliveryEstimate.code}]',
-      '[BH404_ROUTE_LABEL=${deliveryEstimate.label}]',
-      '[BH404_ESTIMATED_START=${deliveryEstimate.earliestDelivery.toIso8601String()}]',
-      '[BH404_ESTIMATED_DELIVERY=${deliveryEstimate.estimatedDelivery.toIso8601String()}]',
-      '[BH404_ESTIMATED_WINDOW=${deliveryEstimate.windowLabel}]',
-      '[BH404_SUBTOTAL=$tienHang]',
-      '[BH404_DISCOUNT=$tienGiamGia]',
-      '[BH404_SHIPPING_FEE=$phiGiaoHang]',
-      '[BH404_SHIPPING_DISCOUNT=$shippingDiscountAmount]',
-      '[BH404_NET_SHIPPING_FEE=${(phiGiaoHang - shippingDiscountAmount).clamp(0, phiGiaoHang)}]',
-      '[BH404_GRAND_TOTAL=$tongThanhToan]',
-      if (cleanVoucher != null && cleanVoucher.isNotEmpty)
-        '[BH404_VOUCHER=$cleanVoucher]',
-      if (cleanVoucher != null &&
-          cleanVoucher.isNotEmpty &&
-          tyLeVoucher != null)
-        '[BH404_VOUCHER_RATE=$tyLeVoucher]',
-      if (cleanShippingVoucher != null && cleanShippingVoucher.isNotEmpty)
-        '[BH404_SHIPPING_VOUCHER=$cleanShippingVoucher]',
-      if (cleanNote.isNotEmpty) cleanNote,
-    ].join(' · ');
+    body['ghiChu'] = cleanNote.isEmpty ? null : cleanNote;
 
     return _apiClient.post('/don-hang', requiresAuth: true, body: body);
   }

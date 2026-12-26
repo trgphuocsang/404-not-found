@@ -2021,21 +2021,7 @@ class _CartScreenState extends State<CartScreen> {
             (e) => OrderDraftItem(sanPhamId: e.product.id, soLuong: e.quantity),
           )
           .toList();
-      final orderNote = [
-        _noteCtrl.text.trim(),
-        if (paymentMethod == 'BANK_QR') ...[
-          '[paymentMethod=$paymentMethod]',
-          '[otpVerifiedAtLocal=true]',
-          '[reconciliationStatus=pending_verification]',
-          'Chuyển khoản đang chờ đối soát thực tế.',
-          if (sourceAccount != null)
-            '[bankName=${sourceAccount.bankName}]',
-          if (sourceAccount != null)
-            '[last4Account=${sourceAccount.last4Account}]',
-          if (sourceAccount != null)
-            '[isDefault=${sourceAccount.isDefault}]',
-        ],
-      ].where((part) => part.isNotEmpty).join(' · ');
+      final orderNote = _noteCtrl.text.trim();
 
       final response = await _orderService.createOrder(
         nguoiNhan: _receiverCtrl.text,
@@ -2203,213 +2189,213 @@ class _CartScreenState extends State<CartScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-            const Text(
-              'Sản phẩm trong giỏ',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            ListView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: cart.items.length,
-              itemBuilder: (context, index) {
-                final item = cart.items[index];
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: ListTile(
-                    leading: ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
-                      child: ProductNetworkImage(
-                        imageUrl: item.product.hinhAnhUrl,
-                        height: 56,
-                        width: 56,
-                      ),
-                    ),
-                    title: Text(item.product.tenSanPham),
-                    subtitle: Text('Tạm tính: ${_formatVnd(item.subtotal)}'),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
+                  const Text(
+                    'Sản phẩm trong giỏ',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  ListView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: cart.items.length,
+                    itemBuilder: (context, index) {
+                      final item = cart.items[index];
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        child: ListTile(
+                          leading: ClipRRect(
+                            borderRadius: BorderRadius.circular(6),
+                            child: ProductNetworkImage(
+                              imageUrl: item.product.hinhAnhUrl,
+                              height: 56,
+                              width: 56,
+                            ),
+                          ),
+                          title: Text(item.product.tenSanPham),
+                          subtitle: Text('Tạm tính: ${_formatVnd(item.subtotal)}'),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                onPressed: _isSubmitting
+                                    ? null
+                                    : () {
+                                        cart.updateQuantity(
+                                          item.product.id,
+                                          item.quantity - 1,
+                                        );
+                                        setState(_clearPaymentConfirmation);
+                                      },
+                                icon: const Icon(Icons.remove),
+                              ),
+                              Text('${item.quantity}'),
+                              IconButton(
+                                onPressed: _isSubmitting
+                                    ? null
+                                    : () {
+                                        cart.updateQuantity(
+                                          item.product.id,
+                                          item.quantity + 1,
+                                        );
+                                        setState(_clearPaymentConfirmation);
+                                      },
+                                icon: const Icon(Icons.add),
+                              ),
+                              IconButton(
+                                onPressed: _isSubmitting
+                                    ? null
+                                    : () {
+                                        cart.removeProduct(item.product.id);
+                                        setState(_clearPaymentConfirmation);
+                                      },
+                                icon: const Icon(Icons.delete_outline),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Tiền hàng: ${_formatVnd(cart.subtotal)}',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  const Divider(height: 28),
+                  Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        IconButton(
-                          onPressed: _isSubmitting
-                              ? null
-                              : () {
-                                  cart.updateQuantity(
-                                    item.product.id,
-                                    item.quantity - 1,
-                                  );
-                                  setState(_clearPaymentConfirmation);
-                                },
-                          icon: const Icon(Icons.remove),
+                        const Text(
+                          'Thông tin nhận hàng',
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                         ),
-                        Text('${item.quantity}'),
-                        IconButton(
-                          onPressed: _isSubmitting
-                              ? null
-                              : () {
-                                  cart.updateQuantity(
-                                    item.product.id,
-                                    item.quantity + 1,
-                                  );
-                                  setState(_clearPaymentConfirmation);
-                                },
-                          icon: const Icon(Icons.add),
+                        const SizedBox(height: 12),
+                        if (_isLoadingProfile)
+                          const LinearProgressIndicator(minHeight: 2),
+                        if (_profilePrefillMessage != null) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            'Không tự điền được thông tin tài khoản. Bạn có thể nhập thủ công. '
+                            '$_profilePrefillMessage',
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                        ],
+                        TextFormField(
+                          controller: _receiverCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Tên người nhận *',
+                            border: OutlineInputBorder(),
+                          ),
+                          validator: (v) => (v == null || v.trim().isEmpty)
+                              ? 'Vui lòng nhập tên người nhận.'
+                              : null,
                         ),
-                        IconButton(
-                          onPressed: _isSubmitting
-                              ? null
-                              : () {
-                                  cart.removeProduct(item.product.id);
-                                  setState(_clearPaymentConfirmation);
-                                },
-                          icon: const Icon(Icons.delete_outline),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: _phoneCtrl,
+                          keyboardType: TextInputType.phone,
+                          decoration: const InputDecoration(
+                            labelText: 'Số điện thoại nhận *',
+                            border: OutlineInputBorder(),
+                          ),
+                          validator: _validatePhone,
                         ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: _addressCtrl,
+                          decoration: InputDecoration(
+                            labelText: _isPickup
+                                ? 'Địa chỉ liên hệ *'
+                                : 'Địa chỉ giao hàng chi tiết *',
+                            hintText: _isPickup
+                                ? 'Địa chỉ liên hệ của người nhận'
+                                : 'Số nhà, đường, phường/xã, quận/huyện...',
+                            border: OutlineInputBorder(),
+                            suffixIcon: _addressCtrl.text.isEmpty
+                                ? null
+                                : IconButton(
+                                    tooltip: 'Xóa địa chỉ',
+                                    icon: const Icon(Icons.close),
+                                    onPressed: _isSubmitting
+                                        ? null
+                                        : () {
+                                            _addressCtrl.clear();
+                                            _onAddressChanged('');
+                                          },
+                                  ),
+                          ),
+                          onChanged: _onAddressChanged,
+                          validator: (v) => (v == null || v.trim().isEmpty)
+                              ? 'Vui lòng nhập địa chỉ giao hàng.'
+                              : null,
+                        ),
+                        ..._buildAddressSuggestionWidgets(),
+                        const SizedBox(height: 12),
+                        if (_isPickup)
+                          const Card(
+                            child: ListTile(
+                              leading: Icon(
+                                Icons.store_mall_directory_outlined,
+                                color: Color(0xFF00897B),
+                              ),
+                              title: Text('Lấy hàng chủ động · Phí vận chuyển 0đ'),
+                              subtitle: Text(
+                                'Bạn sẽ chủ động đến nhận đơn theo thời gian đã chọn.',
+                              ),
+                            ),
+                          )
+                        else
+                          _buildDeliveryEstimateCard(),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: _isSubmitting ? null : _selectDeliveryDate,
+                          icon: const Icon(Icons.calendar_today_outlined),
+                          label: Text(
+                            '${_isPickup ? 'Ngày nhận' : 'Ngày giao'}: ${DateFormat('dd/MM/yyyy').format(_deliveryDate)}',
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        DropdownButtonFormField<String>(
+                          initialValue: _timeSlot,
+                          decoration: InputDecoration(
+                            labelText: _isPickup ? 'Khung giờ nhận' : 'Khung giờ giao',
+                            border: OutlineInputBorder(),
+                          ),
+                          items: _timeSlots
+                              .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                              .toList(),
+                          onChanged: _isSubmitting
+                              ? null
+                              : (v) {
+                                  if (v != null) setState(() => _timeSlot = v);
+                                },
+                        ),
+                        const SizedBox(height: 12),
+                        _buildCarrierSection(cart.subtotal),
+                        const SizedBox(height: 12),
+                        _buildVoucherSection(),
+                        _buildShippingVoucherSection(cart.subtotal),
+                        _buildPriceSummary(cart.subtotal),
+                        KeyedSubtree(
+                          key: _paymentSectionKey,
+                          child: _buildPaymentSection(cart.subtotal),
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: _noteCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Ghi chú giao hàng (tùy chọn)',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
                       ],
                     ),
                   ),
-                );
-              },
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Tiền hàng: ${_formatVnd(cart.subtotal)}',
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-            const Divider(height: 28),
-            Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'Thông tin nhận hàng',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 12),
-                  if (_isLoadingProfile)
-                    const LinearProgressIndicator(minHeight: 2),
-                  if (_profilePrefillMessage != null) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      'Không tự điền được thông tin tài khoản. Bạn có thể nhập thủ công. '
-                      '$_profilePrefillMessage',
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  ],
-                  TextFormField(
-                    controller: _receiverCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Tên người nhận *',
-                      border: OutlineInputBorder(),
-                    ),
-                    validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'Vui lòng nhập tên người nhận.'
-                        : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _phoneCtrl,
-                    keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(
-                      labelText: 'Số điện thoại nhận *',
-                      border: OutlineInputBorder(),
-                    ),
-                    validator: _validatePhone,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _addressCtrl,
-                    decoration: InputDecoration(
-                      labelText: _isPickup
-                          ? 'Địa chỉ liên hệ *'
-                          : 'Địa chỉ giao hàng chi tiết *',
-                      hintText: _isPickup
-                          ? 'Địa chỉ liên hệ của người nhận'
-                          : 'Số nhà, đường, phường/xã, quận/huyện...',
-                      border: OutlineInputBorder(),
-                      suffixIcon: _addressCtrl.text.isEmpty
-                          ? null
-                          : IconButton(
-                              tooltip: 'Xóa địa chỉ',
-                              icon: const Icon(Icons.close),
-                              onPressed: _isSubmitting
-                                  ? null
-                                  : () {
-                                      _addressCtrl.clear();
-                                      _onAddressChanged('');
-                                    },
-                            ),
-                    ),
-                    onChanged: _onAddressChanged,
-                    validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'Vui lòng nhập địa chỉ giao hàng.'
-                        : null,
-                  ),
-                  ..._buildAddressSuggestionWidgets(),
-                  const SizedBox(height: 12),
-                  if (_isPickup)
-                    const Card(
-                      child: ListTile(
-                        leading: Icon(
-                          Icons.store_mall_directory_outlined,
-                          color: Color(0xFF00897B),
-                        ),
-                        title: Text('Lấy hàng chủ động · Phí vận chuyển 0đ'),
-                        subtitle: Text(
-                          'Bạn sẽ chủ động đến nhận đơn theo thời gian đã chọn.',
-                        ),
-                      ),
-                    )
-                  else
-                    _buildDeliveryEstimateCard(),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: _isSubmitting ? null : _selectDeliveryDate,
-                    icon: const Icon(Icons.calendar_today_outlined),
-                    label: Text(
-                      '${_isPickup ? 'Ngày nhận' : 'Ngày giao'}: ${DateFormat('dd/MM/yyyy').format(_deliveryDate)}',
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue: _timeSlot,
-                    decoration: InputDecoration(
-                      labelText: _isPickup ? 'Khung giờ nhận' : 'Khung giờ giao',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: _timeSlots
-                        .map((s) => DropdownMenuItem(value: s, child: Text(s)))
-                        .toList(),
-                    onChanged: _isSubmitting
-                        ? null
-                        : (v) {
-                            if (v != null) setState(() => _timeSlot = v);
-                          },
-                  ),
-                  const SizedBox(height: 12),
-                  _buildCarrierSection(cart.subtotal),
-                  const SizedBox(height: 12),
-                  _buildVoucherSection(),
-                  _buildShippingVoucherSection(cart.subtotal),
-                  _buildPriceSummary(cart.subtotal),
-                  KeyedSubtree(
-                    key: _paymentSectionKey,
-                    child: _buildPaymentSection(cart.subtotal),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _noteCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Ghi chú giao hàng (tùy chọn)',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-              ),
-            ),
                 ],
               ),
             ),
