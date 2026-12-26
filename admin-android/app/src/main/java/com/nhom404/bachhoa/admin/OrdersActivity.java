@@ -107,9 +107,7 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
 
         rvOrders.setLayoutManager(new LinearLayoutManager(this));
         ordersAdapter = new OrdersAdapter(this);
-        ordersAdapter.setShipperMode(isShipper);
         rvOrders.setAdapter(ordersAdapter);
-
         setupFilterChips();
 
         if (btnBack != null) {
@@ -459,8 +457,7 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
         tvItems.setText(itemsBuilder.toString());
 
         String formattedMoney = String.format(Locale.getDefault(), "%,d đ", total).replace(',', '.');
-        String paymentSummary = OrdersAdapter.formatPaymentSummary(paymentMethod, paymentStatus);
-        StringBuilder summaryBuilder = new StringBuilder();
+        String paymentSummary = formatPaymentSummary(paymentMethod, paymentStatus);        StringBuilder summaryBuilder = new StringBuilder();
         summaryBuilder.append("Tổng tiền: ").append(formattedMoney);
         if (!paymentSummary.isEmpty()) {
             summaryBuilder.append("\nThanh toán: ").append(paymentSummary);
@@ -610,8 +607,7 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
     }
 
     private String resolveStatusForAssign(String currentStatus) {
-        if (DeliveryOrder.STATUS_PENDING.equals(currentStatus)
-                || DeliveryOrder.STATUS_CONFIRMED.equals(currentStatus)) {
+        if (DeliveryOrder.STATUS_PENDING.equals(currentStatus)) {
             return DeliveryOrder.STATUS_CONFIRMED;
         }
         return null;
@@ -672,6 +668,12 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
             return;
         }
         String status = order.getStatus() == null ? "" : order.getStatus().trim();
+        if (DeliveryOrder.STATUS_DELIVERED.equals(status)
+                || "HOAN_THANH".equals(status)
+                || DeliveryOrder.STATUS_CANCELLED.equals(status)) {
+            Toast.makeText(this, "Đơn đã hoàn tất hoặc đã hủy, không thể hủy", Toast.LENGTH_SHORT).show();
+            return;
+        }
         if (isShipper && DeliveryOrder.STATUS_PENDING.equals(status)) {
             Toast.makeText(this, "Đơn chưa được cửa hàng xác nhận", Toast.LENGTH_SHORT).show();
             return;
@@ -763,7 +765,7 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
                     return;
                 }
                 Log.e(TAG, "Lỗi mạng khi hủy đơn", t);
-                Snackbar.make(rvOrders, "Lỗi mạng khi hủy đơn hàng", Snackbar.LENGTH_SHORT).show();
+                Snackbar.make(rvOrders, "Lỗi mạng khi hủy đơn", Snackbar.LENGTH_SHORT).show();
             }
         });
     }
@@ -931,5 +933,13 @@ public class OrdersActivity extends AppCompatActivity implements OrdersAdapter.O
             }
         }
         return fallback;
+    }
+    private String formatPaymentSummary(String method, String status) {
+        String m = method == null ? "" : method.trim();
+        String s = status == null ? "" : status.trim();
+        if (m.isEmpty() && s.isEmpty()) return "";
+        if (m.isEmpty()) return s;
+        if (s.isEmpty()) return m;
+        return m + " • " + s;
     }
 }
