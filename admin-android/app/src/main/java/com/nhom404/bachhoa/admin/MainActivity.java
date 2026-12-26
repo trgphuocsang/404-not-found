@@ -339,9 +339,15 @@ public class MainActivity extends NavigationActivity {
     }
 
     private int iconFor(int titleRes) {
-        if (titleRes == R.string.home_products || titleRes == R.string.home_categories) {
+        if (titleRes == R.string.home_products) {
             return R.drawable.ic_nav_products;
         }
+        if (titleRes == R.string.home_categories) return R.drawable.ic_nav_categories;
+        if (titleRes == R.string.home_suppliers) return R.drawable.ic_nav_suppliers;
+        if (titleRes == R.string.home_batches) return R.drawable.ic_nav_batches;
+        if (titleRes == R.string.home_stocktaking) return R.drawable.ic_nav_stocktake;
+        if (titleRes == R.string.home_reports) return R.drawable.ic_nav_reports;
+        if (titleRes == R.string.home_promotions) return R.drawable.ic_nav_promotions;
         if (titleRes == R.string.home_orders) {
             return R.drawable.ic_nav_orders;
         }
