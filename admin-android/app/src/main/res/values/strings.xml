@@ -33,6 +33,8 @@
 <!--    Home -->
     <string name="home_title">Quản lý cửa hàngậy</string>
     <string name="home_role">Vai trò: %1$s</string>
+    <string name="account_name_and_role">%1$s (%2$s)</string>
+    <string name="profile_unknown_role">Không xác định</string>
     <string name="home_owner">Chủ cửa hàng</string>
     <string name="home_sales_staff">Nhân viên bán hàng</string>
     <string name="home_delivery_staff">Nhân viên giao hàng</string>
