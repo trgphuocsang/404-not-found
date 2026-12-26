@@ -332,7 +332,7 @@ public class BatchesActivity extends AppCompatActivity {
             JsonObject row = visibleRows.get(position); h.name.setText(text(row, "ma_lo") + " · " + text(row, "ten_san_pham"));
             h.details.setText("Còn: " + text(row, "so_luong_con") + " " + text(row, "don_vi_tinh")
                     + "\nNhà cung cấp: " + text(row, "ten_ncc") + "\nHạn dùng: " + dateOnly(text(row, "han_su_dung"))
-                    + "\nTrạng thái: " + text(row, "trang_thai"));
+                    + "\nTrạng thái: " + statusLabel(text(row, "trang_thai")));
             h.itemView.setOnClickListener(v -> showLotDetails(row));
         }
         @Override public int getItemCount() { return visibleRows.size(); }
@@ -369,7 +369,7 @@ public class BatchesActivity extends AppCompatActivity {
                 {"Ngày nhập", dateOnly(text(row, "ngay_nhap"))},
                 {"Ngày sản xuất", dateOnly(text(row, "ngay_san_xuat"))},
                 {"Hạn sử dụng", dateOnly(text(row, "han_su_dung"))},
-                {"Trạng thái", text(row, "trang_thai")},
+                {"Trạng thái", statusLabel(text(row, "trang_thai"))},
                 {"Ghi chú", text(row, "ghi_chu")}
         };
         for (int i = 0; i < values.length; i++) {
@@ -400,6 +400,16 @@ public class BatchesActivity extends AppCompatActivity {
         int separator = value.indexOf('T');
         if (separator < 0) separator = value.indexOf(' ');
         return separator > 0 ? value.substring(0, separator) : value;
+    }
+
+    private String statusLabel(String status) {
+        switch (status) {
+            case "CON_HANG": return "Còn hàng";
+            case "HET_HANG": return "Hết hàng";
+            case "HET_HAN": return "Hết hạn";
+            case "DA_HUY": return "Đã hủy";
+            default: return status;
+        }
     }
 
     @Override protected void onDestroy() {
