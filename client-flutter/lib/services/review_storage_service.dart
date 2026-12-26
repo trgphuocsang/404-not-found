@@ -1,51 +1,51 @@
 import 'dart:convert';
-
 import 'package:shared_preferences/shared_preferences.dart';
+
+typedef ReviewEntry = Map<String, dynamic>;
 
 class ReviewStorageService {
   String _storageKey(int userId) => 'bach_hoa_reviews_$userId';
 
-  Future<List<Map<String, dynamic>>> getReviews(int userId) async {
-    final preferences = await SharedPreferences.getInstance();
-    final encoded = preferences.getString(_storageKey(userId));
-    if (encoded == null || encoded.isEmpty) return const [];
+  Future<List<ReviewEntry>> getReviews(int userId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_storageKey(userId));
+    if (raw == null || raw.isEmpty) return <ReviewEntry>[];
 
-    final decoded = jsonDecode(encoded);
+    final decoded = jsonDecode(raw);
     if (decoded is! List) {
-      throw const FormatException('Dữ liệu đánh giá đã lưu không hợp lệ.');
+      throw const FormatException('Du lieu danh gia khong hop le.');
     }
-    return decoded
-        .whereType<Map>()
-        .map((entry) => Map<String, dynamic>.from(entry))
-        .toList();
+
+    final items = <ReviewEntry>[];
+    for (final item in decoded) {
+      if (item is Map) {
+        items.add(ReviewEntry.from(item));
+      }
+    }
+    return items;
   }
 
-  Future<void> saveReview(
-    int userId,
-    Map<String, dynamic> review,
-  ) async {
-    final reviews = await getReviews(userId);
+  Future<void> saveReview(int userId, ReviewEntry review) async {
+    final reviews = List<ReviewEntry>.from(await getReviews(userId));
     final reviewKey = review['reviewKey']?.toString();
     if (reviewKey == null || reviewKey.isEmpty) {
-      throw ArgumentError.value(reviewKey, 'reviewKey', 'Không được để trống.');
+      throw ArgumentError.value(reviewKey, 'reviewKey', 'Khong duoc de trong.');
     }
 
-    final existingIndex = reviews.indexWhere(
-      (entry) => entry['reviewKey']?.toString() == reviewKey,
+    final entry = ReviewEntry.from(review);
+    final idx = reviews.indexWhere(
+      (item) => item['reviewKey']?.toString() == reviewKey,
     );
-    if (existingIndex < 0) {
-      reviews.add(review);
+    if (idx < 0) {
+      reviews.add(entry);
     } else {
-      reviews[existingIndex] = review;
+      reviews[idx] = entry;
     }
 
-    final preferences = await SharedPreferences.getInstance();
-    final saved = await preferences.setString(
-      _storageKey(userId),
-      jsonEncode(reviews),
-    );
-    if (!saved) {
-      throw StateError('Không lưu được đánh giá trên thiết bị.');
+    final prefs = await SharedPreferences.getInstance();
+    final ok = await prefs.setString(_storageKey(userId), jsonEncode(reviews));
+    if (!ok) {
+      throw StateError('Khong luu duoc danh gia.');
     }
   }
 }
