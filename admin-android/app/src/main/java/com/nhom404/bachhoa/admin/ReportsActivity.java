@@ -232,6 +232,7 @@ public class ReportsActivity extends AppCompatActivity {
                 JsonObject item = el.getAsJsonObject();
                 String label = getString(item, "ngay", "label", "moc");
                 if (label.isEmpty()) label = "#" + (i + 1);
+                label = formatAxisDate(label);
                 float val = (float) getLong(item, "doanh_thu", "tong", "value");
                 labels.add(label);
                 values.add(val);
@@ -277,6 +278,14 @@ public class ReportsActivity extends AppCompatActivity {
         }
         return ymd;
     }
+    private String formatAxisDate(String raw) {
+        if (raw == null) return "";
+        String t = raw.trim();
+        if (t.length() >= 10 && t.charAt(4) == '-' && t.charAt(7) == '-') {
+            return t.substring(8, 10) + "/" + t.substring(5, 7);
+        }
+        return t;
+    }
 
     private void bindChart(List<String> labels, List<Float> values) {
         List<BarEntry> entries = new ArrayList<>();
@@ -286,13 +295,14 @@ public class ReportsActivity extends AppCompatActivity {
 
         BarDataSet dataSet = new BarDataSet(entries, "Doanh thu");
         dataSet.setColor(Color.parseColor("#5B4B8C"));
-        dataSet.setValueTextSize(10f);
+        dataSet.setValueTextSize(9f);
 
         BarData barData = new BarData(dataSet);
         barData.setBarWidth(0.55f);
 
         barChartReport.setData(barData);
         barChartReport.setFitBars(true);
+        barChartReport.setExtraBottomOffset(14f);
         barChartReport.getAxisRight().setEnabled(false);
         barChartReport.getAxisLeft().setAxisMinimum(0f);
 
@@ -303,9 +313,13 @@ public class ReportsActivity extends AppCompatActivity {
         XAxis xAxis = barChartReport.getXAxis();
         xAxis.setPosition(XAxis.XAxisPosition.BOTTOM);
         xAxis.setGranularity(1f);
+        xAxis.setGranularityEnabled(true);
+        xAxis.setLabelRotationAngle(-35f);
+        xAxis.setTextSize(10f);
         xAxis.setDrawGridLines(false);
         xAxis.setValueFormatter(new IndexAxisValueFormatter(labels));
 
+        barChartReport.notifyDataSetChanged();
         barChartReport.animateY(400);
         barChartReport.invalidate();
     }
